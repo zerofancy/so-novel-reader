@@ -30,7 +30,7 @@
   <h1>拾光阅读 · 检查更新</h1>
   <p class="meta">2026-10-31 · 客户端基线 3306d7e · 服务端本地基线 d86f815 · 线上只读核查 15:08（Asia/Shanghai）</p>
   <p class="note">2026-11-06：更新检测已迁移至 KMP Updater 0.1.0-SNAPSHOT 核心库，沿用设置页界面、安装 ABI 识别与 Debug 禁用策略。新增展示发布说明，并使用 SDK 的 Android 浏览器适配器。</p>
-  <p>当前协议由 SDK 负责：要求 application/json、query 维度匹配且 items 恰有一项；响应上限为 256 KiB；生产服务与下载地址仅允许 HTTPS。总超时为 25 秒；404 / NO_MATCHING_PACKAGE 独立提示，429 根据 SDK 的 retryAt 等待重试。每次查询结束关闭 SDK checker，保留 AppContainer 持有的共享 HttpClient。依赖需从相邻 kmp-updater 仓库执行 publishToMavenLocal，步骤见 README。</p>
+  <p>当前协议由 SDK 负责：要求 application/json、query 维度匹配且 items 恰有一项；响应上限为 256 KiB；生产服务与下载地址仅允许 HTTPS。总超时为 25 秒；404 / NO_MATCHING_PACKAGE 独立提示，429 根据 SDK 的 retryAt 等待重试。每次查询结束关闭 SDK checker，保留 AppContainer 持有的共享 HttpClient。2026-12-04 起依赖升级为 JitPack 分发的 KMP Updater v0.4.0 核心库，无需本地发布；保留现有设置页与浏览器下载流程，不启用 SDK 的应用内下载和安装功能。</p>
   <p class="meta">以下第 1–8 节保留首次实现及 2026-10-31 验证的历史记录；其中首项选择、64 KiB 与允许 HTTP 下载等约定已由上述 SDK 规则替代。历史实机结果不代表此次迁移后的实机验证。</p>
   <nav><a href="#research">调研结论</a><a href="#scope">范围</a><a href="#ux">交互</a><a href="#api">接口</a><a href="#rules">版本与架构</a><a href="#errors">异常</a><a href="#implementation">实现建议</a><a href="#acceptance">验收</a><a href="#review">评审决策</a></nav>
 

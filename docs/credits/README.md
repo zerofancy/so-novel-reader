@@ -39,20 +39,20 @@ replaced on regeneration. Font and local module entries are kept separately.
 ## Current audit limitations
 
 The committed inventory is generated from the successful release runtime task:
-131 unique external runtime coordinates, plus local PTQFlipper, embedded code
+133 unique external runtime coordinates, plus local PTQFlipper, embedded code
 entries and three bundled fonts. `release-runtime-graph.json` preserves resolved
 edges (including non-shipped platforms). No stale lint-model entries remain.
 The review report exposes missing evidence rather than claiming a legal audit.
 A resolved graph is necessary but not sufficient: new shaded code/resources
 still require manual review after dependency changes.
 
-The mutable local Maven `kmp-updater:0.1.0-SNAPSHOT` archive was matched byte for
-byte for all six Kotlin sources to commit
-`e70e60affae97158115cc822bbacd07f95eb5420` in the local updater repository.
-That revision's LICENSE equals the inspected MIT / Copyright 2026 zerofancy
-file (SHA-256 `0ebd0bd44b82f87818b0814f8fcbb01d42772dfa4b7e9c22acb0e9619bac6f06`).
-The inventory stores the actual runtime artifact hash; rebuilding a changed
-snapshot must regenerate/review credits, not reuse its version label blindly.
+KMP Updater now uses the published JitPack coordinate
+`com.github.zerofancy.kmp-updater:kmp-updater-android:v0.4.0` rather than a
+mutable local Maven snapshot. The exact-version source archive and the
+`v0.4.0` tag's MIT / Copyright 2026 zerofancy LICENSE provide attribution
+evidence. Source fetching and generated source links use JitPack for this group.
+The inventory stores the actual runtime artifact hash; any artifact change
+requires regenerating/reviewing credits, not reusing its version label blindly.
 
 Embedded source review found obligations not represented by POM license names:
 

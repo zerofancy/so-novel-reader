@@ -31,17 +31,9 @@
 
 ## 构建与运行
 
-更新检测使用 `io.github.zerofancy:kmp-updater:0.1.0-SNAPSHOT` 核心库，沿用本项目的设置页界面。
-该版本尚未发布到 Maven Central，首次同步前需从相邻的 `kmp-updater` 仓库发布到本地 Maven：
-
-```bash
-cd ../kmp-updater
-./gradlew :updater:publishToMavenLocal
-cd ../so-novel-reader
-```
-
-修改更新库后也需重新发布。本项目仅对该库及其平台变体启用本地 Maven。
-然后使用 Android Studio 打开项目并等待 Gradle 同步完成，运行 `app` 配置。
+更新检测使用 `com.github.zerofancy.kmp-updater:kmp-updater:v0.4.0` 核心库，沿用本项目的设置页界面和浏览器下载流程。
+该版本通过 [JitPack](https://jitpack.io/#zerofancy/kmp-updater/v0.4.0) 分发，项目已配置仓库，无需从相邻源码仓库发布到本地 Maven。
+使用 Android Studio 打开项目并等待 Gradle 同步完成，运行 `app` 配置。
 
 也可以在项目根目录使用 Gradle Wrapper：
 

@@ -195,7 +195,8 @@ def generate(inventory):
                      projectUrl=meta['url'],
                      licenseUrl=supplemental_override.get('url') or next((u for _, u in meta['licenses'] if u), ''), texts=paths,
                      sourceUrl=(meta['url'] if group == 'io.github.zerofancy' else
-                                ('https://dl.google.com/dl/android/maven2/' if group.startswith('androidx.')
+                                ('https://jitpack.io/' if group == 'com.github.zerofancy.kmp-updater'
+                                  else 'https://dl.google.com/dl/android/maven2/' if group.startswith('androidx.')
                                  else 'https://repo1.maven.org/maven2/')
                                 + f'{group.replace(".", "/")}/{artifact_id}/{version}/'))
         destination = ASSETS / f'credits/libraries/{slug}.json'

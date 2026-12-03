@@ -1,0 +1,18 @@
+[
+  {
+    "id": "androidx.compose.material3:material3-ripple-android:1.5.0",
+    "name": "androidx.compose.material3:material3-ripple-android",
+    "version": "1.5.0",
+    "authors": "The Android Open Source Project",
+    "copyright": "Copyright 2026 The Android Open Source Project",
+    "license": "The Apache Software License, Version 2.0",
+    "projectUrl": "https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0",
+    "licenseUrl": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+    "texts": [
+      "credits/texts/androidx.compose.material3_material3-ripple-android_1.5.0-00.txt",
+      "credits/texts/androidx.compose.material3_material3-ripple-android_1.5.0-01.txt",
+      "credits/texts/androidx.compose.material3_material3-ripple-android_1.5.0-02.txt"
+    ],
+    "sourceUrl": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3-ripple-android/1.5.0/"
+  }
+]

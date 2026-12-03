@@ -1,0 +1,16 @@
+[
+  {
+    "id": "com.github.zerofancy.kmp-updater:kmp-updater-android:v0.4.0",
+    "name": "com.github.zerofancy.kmp-updater:kmp-updater-android",
+    "version": "v0.4.0",
+    "authors": "zerofancy",
+    "copyright": "Copyright (c) 2026 zerofancy",
+    "license": "MIT License; MIT",
+    "projectUrl": "https://github.com/zerofancy/kmp-updater",
+    "licenseUrl": "https://raw.githubusercontent.com/zerofancy/kmp-updater/v0.4.0/LICENSE",
+    "texts": [
+      "credits/texts/com.github.zerofancy.kmp-updater_kmp-updater-android_v0.4.0-00.txt"
+    ],
+    "sourceUrl": "https://jitpack.io/com/github/zerofancy/kmp-updater/kmp-updater-android/v0.4.0/"
+  }
+]
