@@ -40,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Surface
@@ -415,32 +414,36 @@ fun ReaderScreen(
                 }
 
                 if (showToc) {
-                    ModalBottomSheet(onDismissRequest = { showToc = false }) {
+                    ReaderCatalogSheet(onDismissRequest = { showToc = false }) {
                         val currentTocIndex = book.toc.indexOfFirst { it.href == chapter.href }
-                        
+
                         LaunchedEffect(showToc, panelTab) {
                             if (showToc && panelTab == 0 && currentTocIndex >= 0) {
                                 tocListState.scrollToItem(currentTocIndex)
                             }
                         }
-                        
+
                         if (state.contentLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                         TabRow(selectedTabIndex = panelTab) {
                             Tab(selected = panelTab == 0, onClick = { panelTab = 0 }, text = { Text("目录") })
                             Tab(selected = panelTab == 1, onClick = { panelTab = 1 }, text = { Text("书签") })
                         }
                         if (panelTab == 1) {
-                            BookmarkList(state, bookmarkListState, viewModel, onJump = { bookmark ->
-                                followSuspended = true
-                                pendingFragment = null
-                                viewModel.jumpToBookmark(bookmark) { error ->
-                                    if (error == null) showToc = false else onMessage(error)
-                                }
-                            }, onMessage = onMessage)
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                BookmarkList(state, bookmarkListState, viewModel, onJump = { bookmark ->
+                                    followSuspended = true
+                                    pendingFragment = null
+                                    viewModel.jumpToBookmark(bookmark) { error ->
+                                        if (error == null) showToc = false else onMessage(error)
+                                    }
+                                }, onMessage = onMessage)
+                            }
                         } else if (book.toc.isEmpty()) {
-                            Text("这本书没有提供目录", Modifier.padding(24.dp))
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                Text("这本书没有提供目录", Modifier.padding(24.dp))
+                            }
                         } else {
-                            LazyColumn(Modifier.fillMaxWidth(), state = tocListState) {
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f), state = tocListState) {
                                 items(book.toc) { item ->
                                     TocRow(
                                         item = item,
