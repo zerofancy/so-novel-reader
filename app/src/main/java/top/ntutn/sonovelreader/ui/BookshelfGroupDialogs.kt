@@ -81,8 +81,13 @@ internal fun BookshelfMoveBookPickerDialog(
     onConfirm: (targetGroupId: String?) -> Unit,
     onCreateNewGroup: () -> Unit = {},
 ) {
-    val title = remember(moveState.bookTitle) {
-        "移动《${moveState.bookTitle}》到…"
+    val title = remember(moveState.singleBookTitle, moveState.bookIds.size) {
+        val singleTitle = moveState.singleBookTitle
+        if (singleTitle != null) {
+            "移动《$singleTitle》到…"
+        } else {
+            "移动 ${moveState.bookIds.size} 本书到…"
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,

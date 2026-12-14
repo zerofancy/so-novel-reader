@@ -23,12 +23,14 @@ data class LibraryUiState(
     val ungroupedBooks: List<ShelfBook> = emptyList(),
     val importing: Boolean = false,
     val organizing: Boolean = false,
-    val deletingBookId: String? = null,
+    val selectionMode: Boolean = false,
+    val selectedBookIds: Set<String> = emptySet(),
+    val deletingBookIds: List<String> = emptyList(),
     val deletingGroupId: String? = null,
     val editingGroup: EditGroupState? = null,
     val movingBook: MoveBookState? = null,
-    /** 当从「移动书籍」对话框中点击「新建分组」时，记录待移动的书籍 ID；分组创建完成后自动把书移入。 */
-    val pendingMoveBookId: String? = null,
+    /** 当从「移动书籍」对话框中点击「新建分组」时，记录待移动的书籍 ID 列表；分组创建完成后自动把书移入。 */
+    val pendingMoveBookIds: List<String> = emptyList(),
 )
 
 class LibraryViewModel(private val container: AppContainer) : ViewModel() {
@@ -41,13 +43,66 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             container.bookRepository.observeTopLevelShelf()
                 .collect { (groups, books) ->
-                    mutableState.update { it.copy(groups = groups, ungroupedBooks = books) }
+                    val validIds = books.mapTo(HashSet()) { it.id }
+                    mutableState.update { current ->
+                        val pruned = current.selectedBookIds.filterTo(LinkedHashSet()) { it in validIds }
+                        val stillSelecting = current.selectionMode && books.isNotEmpty()
+                        current.copy(
+                            groups = groups,
+                            ungroupedBooks = books,
+                            selectionMode = stillSelecting,
+                            selectedBookIds = if (stillSelecting) pruned else emptySet(),
+                        )
+                    }
                 }
         }
     }
 
+    // ===== 批量选择 =====
+
+    fun enterSelectionMode(initialBookId: String? = null) {
+        mutableState.update { current ->
+            if (current.organizing || current.importing || current.ungroupedBooks.isEmpty()) return@update current
+            val initial = initialBookId?.takeIf { id -> current.ungroupedBooks.any { it.id == id } }
+            current.copy(
+                selectionMode = true,
+                selectedBookIds = if (initial != null) setOf(initial) else emptySet(),
+            )
+        }
+    }
+
+    fun exitSelectionMode() {
+        mutableState.update { it.copy(selectionMode = false, selectedBookIds = emptySet()) }
+    }
+
+    fun toggleBookSelection(bookId: String) {
+        mutableState.update { current ->
+            if (!current.selectionMode || current.organizing || current.importing) return@update current
+            if (current.ungroupedBooks.none { it.id == bookId }) return@update current
+            val next = if (bookId in current.selectedBookIds) {
+                current.selectedBookIds - bookId
+            } else {
+                current.selectedBookIds + bookId
+            }
+            current.copy(selectedBookIds = next)
+        }
+    }
+
+    fun toggleSelectAll() {
+        mutableState.update { current ->
+            if (!current.selectionMode || current.organizing || current.importing) return@update current
+            val allIds = current.ungroupedBooks.mapTo(LinkedHashSet()) { it.id }
+            val next = if (allIds.isNotEmpty() && current.selectedBookIds.size == allIds.size) {
+                emptySet()
+            } else {
+                allIds
+            }
+            current.copy(selectedBookIds = next)
+        }
+    }
+
     fun dropBook(bookId: String, target: ShelfDropTarget) {
-        if (mutableState.value.organizing || mutableState.value.importing) return
+        if (mutableState.value.organizing || mutableState.value.importing || mutableState.value.selectionMode) return
         mutableState.update { it.copy(organizing = true) }
         viewModelScope.launch {
             val message = try {
@@ -73,7 +128,7 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
     fun importBooks(uris: List<Uri>) {
         if (uris.isEmpty() || mutableState.value.importing) return
         viewModelScope.launch {
-            mutableState.update { it.copy(importing = true) }
+            mutableState.update { it.copy(importing = true, selectionMode = false, selectedBookIds = emptySet()) }
             val result = runCatching { container.bookRepository.importBooks(uris) }
                 .getOrElse { error ->
                     ImportBatchResult(
@@ -93,26 +148,52 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
     // ===== 删除书籍 =====
 
     fun requestDelete(bookId: String) {
-        mutableState.update { it.copy(deletingBookId = bookId) }
+        mutableState.update { it.copy(deletingBookIds = listOf(bookId)) }
+    }
+
+    fun requestDeleteSelected() {
+        mutableState.update { current ->
+            if (current.organizing || current.importing || current.selectedBookIds.isEmpty()) return@update current
+            current.copy(deletingBookIds = current.selectedBookIds.toList())
+        }
     }
 
     fun cancelDelete() {
-        mutableState.update { it.copy(deletingBookId = null) }
+        mutableState.update { it.copy(deletingBookIds = emptyList()) }
     }
 
     fun confirmDelete() {
-        val id = mutableState.value.deletingBookId ?: return
-        mutableState.update { it.copy(deletingBookId = null) }
+        val current = mutableState.value
+        val ids = current.deletingBookIds
+        if (ids.isEmpty() || current.organizing) return
+        val wasSelection = current.selectionMode
+        mutableState.update { it.copy(deletingBookIds = emptyList(), organizing = true) }
         viewModelScope.launch {
-            container.bookRepository.deleteBook(id)
-            eventChannel.send(LibraryEvent.Message("书籍已删除"))
+            val message = try {
+                val deletedCount = container.bookRepository.deleteBooks(ids)
+                if (wasSelection) {
+                    mutableState.update { it.copy(selectionMode = false, selectedBookIds = emptySet()) }
+                }
+                when {
+                    deletedCount <= 0 -> "书籍不存在或已删除"
+                    wasSelection || ids.size > 1 -> "已删除 ${deletedCount} 本书籍"
+                    else -> "书籍已删除"
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                "删除失败，请重试"
+            } finally {
+                mutableState.update { it.copy(organizing = false) }
+            }
+            eventChannel.send(LibraryEvent.Message(message))
         }
     }
 
     // ===== 分组：新建 / 重命名 =====
 
     fun showCreateGroupDialog() =
-        mutableState.update { it.copy(editingGroup = EditGroupState(null, ""), pendingMoveBookId = null) }
+        mutableState.update { it.copy(editingGroup = EditGroupState(null, ""), pendingMoveBookIds = emptyList()) }
 
     fun showRenameGroupDialog(groupId: String) = viewModelScope.launch {
         val name = container.bookRepository.getGroups()
@@ -121,15 +202,16 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun dismissEditGroupDialog() =
-        mutableState.update { it.copy(editingGroup = null, pendingMoveBookId = null) }
+        mutableState.update { it.copy(editingGroup = null, pendingMoveBookIds = emptyList()) }
 
     /**
      * 从「移动书籍」对话框中点击「新建分组」时调用：
-     * 记住待移动的书，关闭移动对话框，打开新建分组对话框。
+     * 记住待移动的书籍，关闭移动对话框，打开新建分组对话框。
      */
-    fun requestMoveToNewGroup(bookId: String) {
+    fun requestMoveToNewGroup(bookIds: List<String>) {
+        if (bookIds.isEmpty()) return
         mutableState.update {
-            it.copy(movingBook = null, editingGroup = EditGroupState(null, ""), pendingMoveBookId = bookId)
+            it.copy(movingBook = null, editingGroup = EditGroupState(null, ""), pendingMoveBookIds = bookIds)
         }
     }
 
@@ -141,18 +223,38 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
         viewModelScope.launch {
+            val pendingBookIds = mutableState.value.pendingMoveBookIds
+            if (st.editingId == null && pendingBookIds.isNotEmpty()) {
+                mutableState.update { it.copy(organizing = true) }
+                try {
+                    val (_, moved) = container.bookRepository.createGroupAndMoveBooks(trimmed, pendingBookIds)
+                    mutableState.update {
+                        it.copy(
+                            editingGroup = null,
+                            pendingMoveBookIds = emptyList(),
+                            selectionMode = false,
+                            selectedBookIds = emptySet(),
+                        )
+                    }
+                    eventChannel.send(
+                        LibraryEvent.Message(
+                            if (pendingBookIds.size > 1) "已创建『${trimmed}』并移入 ${moved} 本书"
+                            else "已创建分组并移入",
+                        ),
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    eventChannel.send(LibraryEvent.Message("分组名已存在"))
+                } finally {
+                    mutableState.update { it.copy(organizing = false) }
+                }
+                return@launch
+            }
             runCatching {
                 if (st.editingId == null) {
-                    val newGroupId = container.bookRepository.createGroup(trimmed)
-                    // 如果是从「移动书籍」对话框跳过来的，自动把书移入新分组
-                    val pendingBookId = mutableState.value.pendingMoveBookId
-                    if (pendingBookId != null) {
-                        container.bookRepository.moveBookToGroup(pendingBookId, newGroupId)
-                    }
-                    mutableState.update { it.copy(editingGroup = null, pendingMoveBookId = null) }
-                    if (pendingBookId != null) {
-                        eventChannel.send(LibraryEvent.Message("已创建分组并移入"))
-                    }
+                    container.bookRepository.createGroup(trimmed)
+                    mutableState.update { it.copy(editingGroup = null, pendingMoveBookIds = emptyList()) }
                 } else {
                     container.bookRepository.renameGroup(st.editingId, trimmed)
                     mutableState.update { it.copy(editingGroup = null) }
@@ -190,18 +292,58 @@ class LibraryViewModel(private val container: AppContainer) : ViewModel() {
             it.copy(movingBook = MoveBookState(bookId, bookTitle, currentGroupId))
         }
 
+    fun requestMoveSelected() {
+        mutableState.update { current ->
+            if (current.organizing || current.importing || current.selectedBookIds.isEmpty()) return@update current
+            current.copy(
+                movingBook = MoveBookState(
+                    bookIds = current.selectedBookIds.toList(),
+                    singleBookTitle = null,
+                    currentGroupId = null,
+                ),
+            )
+        }
+    }
+
     fun cancelMoveBook() = mutableState.update { it.copy(movingBook = null) }
 
     fun confirmMoveBook(targetGroupId: String?) = viewModelScope.launch {
-        val mb = mutableState.value.movingBook ?: return@launch
-        container.bookRepository.moveBookToGroup(mb.bookId, targetGroupId)
-        mutableState.update { it.copy(movingBook = null) }
-        eventChannel.send(
-            LibraryEvent.Message(
-                if (targetGroupId == null) "已移回书架顶层"
-                else "已移入分组"
-            )
-        )
+        val current = mutableState.value
+        val mb = current.movingBook ?: return@launch
+        if (current.organizing) return@launch
+        val wasSelection = current.selectionMode
+        val targetGroupName = current.groups.find { it.id == targetGroupId }?.name
+        mutableState.update { it.copy(movingBook = null, organizing = true) }
+        val message = try {
+            if (targetGroupId == mb.currentGroupId) {
+                if (wasSelection) {
+                    mutableState.update { it.copy(selectionMode = false, selectedBookIds = emptySet()) }
+                }
+                "已在书架顶层"
+            } else {
+                val moved = container.bookRepository.moveBooksToGroup(mb.bookIds, targetGroupId)
+                if (wasSelection) {
+                    mutableState.update { it.copy(selectionMode = false, selectedBookIds = emptySet()) }
+                }
+                when {
+                    targetGroupId == null && (wasSelection || mb.bookIds.size > 1) -> "已将 ${moved} 本书移回书架顶层"
+                    targetGroupId == null -> "已移回书架顶层"
+                    (wasSelection || mb.bookIds.size > 1) && targetGroupName != null ->
+                        "已将 ${moved} 本书移入『${targetGroupName}』"
+                    wasSelection || mb.bookIds.size > 1 -> "已将 ${moved} 本书移入分组"
+                    else -> "已移入分组"
+                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: IllegalStateException) {
+            error.message ?: "移动失败，请重试"
+        } catch (_: Exception) {
+            "移动失败，请重试"
+        } finally {
+            mutableState.update { it.copy(organizing = false) }
+        }
+        eventChannel.send(LibraryEvent.Message(message))
     }
 }
 

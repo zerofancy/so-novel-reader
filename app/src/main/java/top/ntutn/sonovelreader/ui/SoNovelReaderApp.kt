@@ -100,6 +100,7 @@ fun SoNovelReaderApp(
 
     LaunchedEffect(ttsBookId) {
         ttsBookId?.let { bookId ->
+            libraryViewModel.exitSelectionMode()
             navController.navigate(ReaderRoute(bookId)) { launchSingleTop = true }
             consumeRequestedTtsBook()
         }
@@ -134,7 +135,8 @@ fun SoNovelReaderApp(
     val destination = backStackEntry?.destination
     val showNavigation =
         destination?.hasRoute<ReaderRoute>() != true && destination?.hasRoute<GroupShelfRoute>() != true &&
-            destination?.hasRoute<FontSettingsRoute>() != true && destination?.hasRoute<AboutRoute>() != true
+            destination?.hasRoute<FontSettingsRoute>() != true && destination?.hasRoute<AboutRoute>() != true &&
+            !(destination?.hasRoute<BookshelfRoute>() == true && libraryState.selectionMode)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -213,6 +215,12 @@ fun SoNovelReaderApp(
                     onConfirmMoveBook = libraryViewModel::confirmMoveBook,
                     onRequestMoveToNewGroup = libraryViewModel::requestMoveToNewGroup,
                     onDropBook = libraryViewModel::dropBook,
+                    onEnterSelectionMode = libraryViewModel::enterSelectionMode,
+                    onExitSelectionMode = libraryViewModel::exitSelectionMode,
+                    onToggleBookSelection = libraryViewModel::toggleBookSelection,
+                    onToggleSelectAll = libraryViewModel::toggleSelectAll,
+                    onRequestMoveSelected = libraryViewModel::requestMoveSelected,
+                    onRequestDeleteSelected = libraryViewModel::requestDeleteSelected,
                     modifier = Modifier.padding(contentPadding),
                 )
             }
@@ -265,10 +273,15 @@ fun SoNovelReaderApp(
                     },
                     onCancelMoveBook = groupViewModel::cancelMoveBook,
                     onConfirmMoveBook = groupViewModel::confirmMoveBook,
-                    onRequestMoveToNewGroup = { bookId ->
-                        groupViewModel.cancelMoveBook()
-                        libraryViewModel.requestMoveToNewGroup(bookId)
-                    },
+                    onRequestMoveToNewGroup = groupViewModel::requestMoveToNewGroup,
+                    onDismissCreateGroupForMove = groupViewModel::dismissCreateGroupForMove,
+                    onConfirmCreateGroupForMove = groupViewModel::confirmCreateGroupForMove,
+                    onEnterSelectionMode = groupViewModel::enterSelectionMode,
+                    onExitSelectionMode = groupViewModel::exitSelectionMode,
+                    onToggleBookSelection = groupViewModel::toggleBookSelection,
+                    onToggleSelectAll = groupViewModel::toggleSelectAll,
+                    onRequestMoveSelected = groupViewModel::requestMoveSelected,
+                    onRequestDeleteSelected = groupViewModel::requestDeleteSelected,
                     showRenameDialog = libraryState.editingGroup?.editingId == route.groupId,
                     modifier = Modifier.padding(contentPadding),
                 )

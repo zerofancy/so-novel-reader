@@ -170,15 +170,22 @@ data class EditGroupState(
 )
 
 /**
- * 「移动书籍」对话框的状态：用户要把某本书从当前分组移到另一个分组 / 顶层。
+ * 「移动书籍」对话框的状态：用户要把一本或多本书从当前分组移到另一个分组 / 顶层。
  *
+ * @param singleBookTitle 非空表示单本移动，标题显示书名；为 null 表示批量移动，标题显示数量
  * @param currentGroupId null 表示目前在顶层书架
  */
 data class MoveBookState(
-    val bookId: String,
-    val bookTitle: String,
-    val currentGroupId: String?,
-)
+    val bookIds: List<String>,
+    val singleBookTitle: String? = null,
+    val currentGroupId: String? = null,
+) {
+    constructor(bookId: String, bookTitle: String, currentGroupId: String?) : this(
+        bookIds = listOf(bookId),
+        singleBookTitle = bookTitle,
+        currentGroupId = currentGroupId,
+    )
+}
 
 /**
  * 分组详情页面的 UI 状态（对应 `GroupShelfRoute`）。
@@ -187,8 +194,13 @@ data class GroupShelfUiState(
     val groupId: String,
     val groupName: String,
     val books: List<ShelfBook> = emptyList(),
+    val organizing: Boolean = false,
+    val selectionMode: Boolean = false,
+    val selectedBookIds: Set<String> = emptySet(),
     val movingBook: MoveBookState? = null,
-    val deletingBookId: String? = null,
+    val creatingGroupForMove: Boolean = false,
+    val pendingMoveBookIds: List<String> = emptyList(),
+    val deletingBookIds: List<String> = emptyList(),
 )
 
 sealed interface ImportItemResult {

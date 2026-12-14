@@ -25,11 +25,13 @@ class BookshelfDragUiTest {
     private var opened: String? = null
     private var dropped: Pair<String, ShelfDropTarget>? = null
     private var moved: String? = null
+    private var selectedOnLongPress: String? = null
 
     @Composable private fun Shelf(state: LibraryUiState, onDrop: (String, ShelfDropTarget) -> Unit = { id, target -> dropped = id to target }) {
         MaterialTheme {
             BookshelfScreen(state, {}, { opened = it }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                { id, _, _ -> moved = id }, {}, {}, {}, onDrop)
+                { id, _, _ -> moved = id }, {}, {}, {}, onDrop,
+                onEnterSelectionMode = { selectedOnLongPress = it })
         }
     }
     private fun drag(sourceTag: String, targetTag: String) {
@@ -63,16 +65,18 @@ class BookshelfDragUiTest {
         assertNull(opened)
     }
 
-    @Test fun tapAndMoreMenuRemainAvailableAndLongPressAloneDoesNothing() {
+    @Test fun tapOpensBookLongPressEntersSelectionAndPerBookMenuIsRemoved() {
         rule.setContent { Shelf(initial) }
+        rule.onNodeWithContentDescription("书籍『书籍 a』的更多操作").assertDoesNotExist()
         rule.onNodeWithTag("shelf-book-a").performTouchInput { longClick() }
+        assertEquals("a", selectedOnLongPress)
         assertNull(opened)
         assertNull(dropped)
         rule.onNodeWithText("移动到分组…").assertDoesNotExist()
         rule.onNodeWithTag("shelf-book-a").performClick()
         assertEquals("a", opened)
-        rule.onNodeWithContentDescription("书籍『书籍 a』的更多操作").performClick()
-        rule.onNodeWithText("移动到分组…").performClick()
+        val actions = rule.onNodeWithTag("shelf-book-a").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        rule.runOnIdle { assertTrue(actions.first { it.label == "移动到分组" }.action()) }
         assertEquals("a", moved)
     }
 
@@ -261,6 +265,7 @@ class BookshelfDragUiTest {
         } finally { rule.mainClock.autoAdvance = true }
         assertNull(opened)
         assertNull(dropped)
+        assertNull(selectedOnLongPress)
         // Once settled, the normal book tap must work again.
         rule.onNodeWithTag("shelf-book-a").performClick()
         assertEquals("a", opened)

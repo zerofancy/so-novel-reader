@@ -1,33 +1,30 @@
 package top.ntutn.sonovelreader.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,9 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,16 +41,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import java.io.File
+import top.ntutn.sonovelreader.data.EditGroupState
 import top.ntutn.sonovelreader.data.GroupShelfUiState
-import top.ntutn.sonovelreader.data.MoveBookState
 import top.ntutn.sonovelreader.data.ShelfBook
 import top.ntutn.sonovelreader.data.ShelfGroup
 
@@ -78,58 +76,96 @@ fun GroupShelfScreen(
     onRequestMoveBook: (bookId: String, bookTitle: String) -> Unit,
     onCancelMoveBook: () -> Unit,
     onConfirmMoveBook: (targetGroupId: String?) -> Unit,
-    onRequestMoveToNewGroup: (bookId: String) -> Unit,
+    onRequestMoveToNewGroup: (bookIds: List<String>) -> Unit,
+    onDismissCreateGroupForMove: () -> Unit = {},
+    onConfirmCreateGroupForMove: (String) -> Unit = {},
+    onEnterSelectionMode: (String?) -> Unit = {},
+    onExitSelectionMode: () -> Unit = {},
+    onToggleBookSelection: (String) -> Unit = {},
+    onToggleSelectAll: () -> Unit = {},
+    onRequestMoveSelected: () -> Unit = {},
+    onRequestDeleteSelected: () -> Unit = {},
     showRenameDialog: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val hasDialog = state.deletingBookIds.isNotEmpty() || state.movingBook != null ||
+        state.creatingGroupForMove || showRenameDialog
+    BackHandler(enabled = state.selectionMode && !state.organizing && !hasDialog) {
+        onExitSelectionMode()
+    }
     Column(modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    state.groupName,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回书架")
-                }
-            },
-            actions = {
-                var menuExpanded by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "分组操作")
+        if (state.selectionMode) {
+            ShelfSelectionTopBar(
+                selectedCount = state.selectedBookIds.size,
+                totalCount = state.books.size,
+                enabled = !state.organizing,
+                onClose = onExitSelectionMode,
+                onToggleSelectAll = onToggleSelectAll,
+            )
+        } else {
+            TopAppBar(
+                title = {
+                    Text(
+                        state.groupName,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack, enabled = !state.organizing) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回书架")
                     }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("重命名分组") },
-                            onClick = {
-                                menuExpanded = false
-                                onRenameGroup()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Edit, contentDescription = null)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("删除分组") },
-                            onClick = {
-                                menuExpanded = false
-                                onRequestDeleteGroup()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Delete, contentDescription = null)
-                            },
-                        )
+                },
+                actions = {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }, enabled = !state.organizing) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "分组操作")
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("批量管理") },
+                                enabled = state.books.isNotEmpty(),
+                                onClick = {
+                                    menuExpanded = false
+                                    onEnterSelectionMode(null)
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Checklist, contentDescription = null)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("重命名分组") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRenameGroup()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Edit, contentDescription = null)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("删除分组") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRequestDeleteGroup()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                },
+                            )
+                        }
                     }
-                }
-            },
-        )
-        Box(Modifier.fillMaxSize()) {
+                },
+            )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
             if (state.books.isEmpty()) {
                 EmptyGroup()
             } else {
@@ -143,11 +179,16 @@ fun GroupShelfScreen(
                     ),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("group-shelf-grid"),
                 ) {
                     items(state.books, key = ShelfBook::id) { book ->
                         GroupBookCard(
                             book = book,
+                            enabled = !state.organizing,
+                            selectionMode = state.selectionMode,
+                            selected = book.id in state.selectedBookIds,
+                            onLongPressSelect = { onEnterSelectionMode(book.id) },
+                            onToggleSelect = { onToggleBookSelection(book.id) },
                             onOpenBook = onOpenBook,
                             onDeleteBook = onDeleteBook,
                             onMoveBook = { onRequestMoveBook(book.id, book.title) },
@@ -155,56 +196,58 @@ fun GroupShelfScreen(
                     }
                 }
             }
+            if (state.organizing) {
+                ShelfOrganizingOverlay()
+            }
+        }
+        if (state.selectionMode) {
+            ShelfSelectionBottomBar(
+                selectedCount = state.selectedBookIds.size,
+                enabled = !state.organizing,
+                onMove = onRequestMoveSelected,
+                onDelete = onRequestDeleteSelected,
+            )
         }
     }
 
     // ============ 对话框 ============
 
-    // 删除书籍
-    if (state.deletingBookId != null) {
-        AlertDialog(
-            onDismissRequest = onCancelDelete,
-            title = { Text("删除书籍？") },
-            text = { Text("书籍文件和阅读进度都会从本机删除，此操作无法撤销。") },
-            confirmButton = { TextButton(onClick = onConfirmDelete) { Text("删除") } },
-            dismissButton = { TextButton(onClick = onCancelDelete) { Text("取消") } },
-            icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+    // 删除书籍（单本 / 批量）
+    if (state.deletingBookIds.isNotEmpty()) {
+        DeleteBooksConfirmDialog(
+            bookCount = state.deletingBookIds.size,
+            onConfirm = onConfirmDelete,
+            onDismiss = onCancelDelete,
         )
     }
 
     // 重命名分组（由上层透传 LibraryUiState.editingGroup 驱动）
     if (showRenameDialog) {
-        var text by remember(state.groupName) { mutableStateOf(state.groupName) }
-        AlertDialog(
-            onDismissRequest = onDismissEditGroup,
-            title = { Text("重命名分组") },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("分组名") },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onConfirmEditGroup(text) }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissEditGroup) { Text("取消") }
-            },
-            properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+        EditGroupDialog(
+            state = EditGroupState(editingId = state.groupId, initialName = state.groupName),
+            onDismiss = onDismissEditGroup,
+            onConfirm = onConfirmEditGroup,
         )
     }
 
-    // 移动书籍
+    // 移动书籍时新建分组
+    if (state.creatingGroupForMove) {
+        EditGroupDialog(
+            state = EditGroupState(editingId = null, initialName = ""),
+            onDismiss = onDismissCreateGroupForMove,
+            onConfirm = onConfirmCreateGroupForMove,
+        )
+    }
+
+    // 移动书籍（复用共享弹窗）
     val mb = state.movingBook
     if (mb != null) {
-        MoveBookPickerDialog(
+        BookshelfMoveBookPickerDialog(
             moveState = mb,
             groups = groups,
             onDismiss = onCancelMoveBook,
             onConfirm = onConfirmMoveBook,
-            onCreateNewGroup = { onRequestMoveToNewGroup(mb.bookId) },
+            onCreateNewGroup = { onRequestMoveToNewGroup(mb.bookIds) },
         )
     }
 }
@@ -235,7 +278,7 @@ private fun EmptyGroup() {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "可以在书架顶层长按书籍卡片，选择「移动到分组」。",
+            "可以在书架顶层拖拽书籍，或长按多选后点击「移动到分组」。",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -249,24 +292,53 @@ private fun EmptyGroup() {
 @Composable
 private fun GroupBookCard(
     book: ShelfBook,
+    enabled: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onLongPressSelect: () -> Unit,
+    onToggleSelect: () -> Unit,
     onOpenBook: (String) -> Unit,
     onDeleteBook: (String) -> Unit,
     onMoveBook: () -> Unit,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     Column(
         Modifier
+            .testTag("group-book-${book.id}")
+            .semantics {
+                if (selectionMode) {
+                    this.selected = selected
+                } else {
+                    customActions = if (!enabled) emptyList() else listOf(
+                        CustomAccessibilityAction("移动到分组") { onMoveBook(); true },
+                        CustomAccessibilityAction("删除书籍") { onDeleteBook(book.id); true },
+                    )
+                }
+            }
             .fillMaxWidth()
+            .shelfLongPressSelect(
+                enabled = enabled && !selectionMode,
+                excludedBoundsInRoot = { null },
+                onLongPressRelease = onLongPressSelect,
+            )
             .combinedClickable(
-                onClick = { onOpenBook(book.id) },
-                onLongClick = { menuExpanded = true },
+                enabled = enabled,
+                onClick = {
+                    if (selectionMode) onToggleSelect() else onOpenBook(book.id)
+                },
             ),
     ) {
         Box {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(166.dp),
+                    .height(166.dp)
+                    .then(
+                        if (selectionMode && selected) {
+                            Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                        } else {
+                            Modifier
+                        },
+                    ),
                 shape = RoundedCornerShape(10.dp),
             ) {
                 if (book.coverPath != null) {
@@ -283,50 +355,14 @@ private fun GroupBookCard(
                     )
                 }
             }
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp),
-            ) {
-                IconButton(
-                    onClick = { menuExpanded = true },
+            if (selectionMode) {
+                BookSelectionBadge(
+                    selected = selected,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            MaterialTheme.colorScheme.surface
-                                .copy(alpha = 0.78f),
-                        ),
-                ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "更多操作",
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("移动到分组…") },
-                        onClick = {
-                            menuExpanded = false
-                            onMoveBook()
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.DriveFileMove, contentDescription = null)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("删除书籍") },
-                        onClick = {
-                            menuExpanded = false
-                            onDeleteBook(book.id)
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Delete, contentDescription = null)
-                        },
-                    )
-                }
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .testTag("group-book-check-${book.id}"),
+                )
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -344,105 +380,4 @@ private fun GroupBookCard(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-// ================================================
-// 移动书籍到分组 选择对话框（与 BookshelfScreen 相同逻辑，共享实现）
-// ================================================
-
-@Composable
-private fun MoveBookPickerDialog(
-    moveState: MoveBookState,
-    groups: List<ShelfGroup>,
-    onDismiss: () -> Unit,
-    onConfirm: (targetGroupId: String?) -> Unit,
-    onCreateNewGroup: () -> Unit = {},
-) {
-    val title = remember(moveState.bookTitle) {
-        "移动《${moveState.bookTitle}》到…"
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val currentIsTop = moveState.currentGroupId == null
-                TextButton(
-                    onClick = { onConfirm(null) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.Folder, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("书架顶层")
-                        if (currentIsTop) {
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                "（当前）",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-                groups.forEach { g ->
-                    val selected = g.id == moveState.currentGroupId
-                    TextButton(
-                        onClick = { onConfirm(g.id) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Default.Folder, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(g.name)
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "（${g.bookCount} 本）",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (selected) {
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    "（当前）",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-                // 新建分组
-                if (groups.isEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                }
-                TextButton(
-                    onClick = onCreateNewGroup,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("新建分组")
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-        dismissButton = { },
-    )
 }

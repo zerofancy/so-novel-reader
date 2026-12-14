@@ -100,4 +100,64 @@ class ShelfOrganizationTest {
         } finally { collector.cancelAndJoin(); updates.close() }
     }
 
+    @Test fun batchMoveMovesMultipleBooksAndRejectsMissingGroup() = runBlocking {
+        val repo = BookRepository(ApplicationProvider.getApplicationContext(), dao)
+        val groupId = repo.createGroup("科幻")
+        assertEquals(2, repo.moveBooksToGroup(listOf("a", "b"), groupId))
+        assertEquals(groupId, dao.getBook("a")!!.categoryId)
+        assertEquals(groupId, dao.getBook("b")!!.categoryId)
+        assertNull(dao.getBook("c")!!.categoryId)
+
+        try {
+            repo.moveBooksToGroup(listOf("c"), "missing-group")
+            fail("Expected missing group rejection")
+        } catch (_: IllegalStateException) { }
+        assertNull(dao.getBook("c")!!.categoryId)
+
+        assertEquals(2, repo.moveBooksToGroup(listOf("a", "b"), null))
+        assertNull(dao.getBook("a")!!.categoryId)
+        assertNull(dao.getBook("b")!!.categoryId)
+    }
+
+    @Test fun batchCreateGroupAndMoveIsAtomicOnDuplicateName() = runBlocking {
+        val repo = BookRepository(ApplicationProvider.getApplicationContext(), dao)
+        val existingId = repo.createGroup("历史")
+        val (newGroupId, moved) = repo.createGroupAndMoveBooks("悬疑", listOf("a", "b"))
+        assertEquals(2, moved)
+        assertEquals(newGroupId, dao.getBook("a")!!.categoryId)
+        assertEquals(newGroupId, dao.getBook("b")!!.categoryId)
+
+        try {
+            repo.createGroupAndMoveBooks("历史", listOf("c", "d"))
+            fail("Expected duplicate group name failure")
+        } catch (_: Exception) { }
+        assertNotEquals(existingId, dao.getBook("c")!!.categoryId)
+        assertNull(dao.getBook("c")!!.categoryId)
+        assertNull(dao.getBook("d")!!.categoryId)
+    }
+
+    @Test fun batchDeleteRemovesBooksProgressBookmarksAndDirectories() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = BookRepository(context, dao)
+        val bookDir = java.io.File(context.cacheDir, "batch-delete-${System.nanoTime()}/dir-a").apply { mkdirs() }
+        val epubFile = java.io.File(bookDir, "book.epub").apply { writeText("epub") }
+        try {
+            dao.insertBook(
+                BookEntity("dir-a", "A", "author", "a.epub", epubFile.absolutePath, bookDir.absolutePath, null, "hash-dir-a", 1),
+            )
+            dao.saveProgress(ReadingProgressEntity("dir-a", "ch1", 0, 0.5f, 10))
+            db.bookmarkDao().insert(BookmarkEntity("bm-1", "dir-a", "书签", "ch1", 0, "第一章", 0.5f, 1, 1))
+
+            assertEquals(2, repo.deleteBooks(listOf("dir-a", "b", "missing")))
+            assertNull(dao.getBook("dir-a"))
+            assertNull(dao.getBook("b"))
+            assertNotNull(dao.getBook("c"))
+            assertNull(dao.getProgress("dir-a"))
+            assertTrue(db.bookmarkDao().observe("dir-a").first().isEmpty())
+            assertFalse(bookDir.exists())
+        } finally {
+            bookDir.parentFile?.deleteRecursively()
+        }
+    }
+
 }

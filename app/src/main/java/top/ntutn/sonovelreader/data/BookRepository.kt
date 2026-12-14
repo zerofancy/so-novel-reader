@@ -128,6 +128,16 @@ class BookRepository(
             dao.updateBookGroup(bookId, targetGroupId)
         }
 
+    suspend fun moveBooksToGroup(bookIds: Collection<String>, targetGroupId: String?): Int =
+        withContext(ioDispatcher) {
+            dao.moveBooksToGroup(bookIds.toList(), targetGroupId)
+        }
+
+    suspend fun createGroupAndMoveBooks(name: String, bookIds: Collection<String>): Pair<String, Int> =
+        withContext(ioDispatcher) {
+            dao.createGroupAndMoveBooks(name, bookIds.toList())
+        }
+
     suspend fun importBooks(uris: List<Uri>): ImportBatchResult = withContext(ioDispatcher) {
         importMutex.withLock {
             ImportBatchResult(uris.distinct().map { uri -> importOne(uri) })
@@ -138,6 +148,14 @@ class BookRepository(
         val book = dao.getBook(bookId) ?: return@withContext
         dao.deleteBook(book)
         File(book.epubPath).parentFile?.takeIf { it.name == book.id }?.deleteRecursively()
+    }
+
+    suspend fun deleteBooks(bookIds: Collection<String>): Int = withContext(ioDispatcher) {
+        val deleted = dao.deleteBooksAndReturnEntities(bookIds.toList())
+        deleted.forEach { book ->
+            File(book.epubPath).parentFile?.takeIf { it.name == book.id }?.deleteRecursively()
+        }
+        deleted.size
     }
 
     suspend fun openBook(bookId: String): ParsedBook = withContext(ioDispatcher) {

@@ -53,7 +53,7 @@ val updateTestPackage = providers.gradleProperty("updateTestPackage").orNull?.le
 val updateTestVersion = if (updateTestPackage) {
     providers.gradleProperty("updateTestVersionCode").orNull?.toIntOrNull()?.takeIf { it > 0 }
         ?: throw GradleException("Set a positive -PupdateTestVersionCode for the dedicated test package.")
-} else 4
+} else 5
 
 android {
     namespace = "top.ntutn.sonovelreader"
@@ -69,7 +69,7 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = updateTestVersion
-        versionName = if (updateTestPackage) "1.0-update-test.$updateTestVersion" else "1.0.3"
+        versionName = if (updateTestPackage) "1.0-update-test.$updateTestVersion" else "1.0.4"
         buildConfigField("String", "UPDATE_SOFTWARE", "\"${if (updateTestPackage) "so-novel-reader-update-test" else "so-novel-reader"}\"")
         manifestPlaceholders["appLabel"] = if (updateTestPackage) "拾光阅读·更新测试" else "@string/app_name"
 

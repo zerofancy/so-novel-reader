@@ -99,6 +99,9 @@ interface LibraryDao {
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun getBook(id: String): BookEntity?
 
+    @Query("SELECT * FROM books WHERE id IN (:bookIds)")
+    suspend fun getBooksByIds(bookIds: List<String>): List<BookEntity>
+
     @Query("SELECT * FROM books WHERE contentHash = :hash LIMIT 1")
     suspend fun getBookByHash(hash: String): BookEntity?
 
@@ -108,12 +111,65 @@ interface LibraryDao {
     @Delete
     suspend fun deleteBook(book: BookEntity)
 
+    @Query("DELETE FROM books WHERE id IN (:bookIds)")
+    suspend fun deleteBooksByIds(bookIds: List<String>): Int
+
     // ===========================
     // 移动书籍
     // ===========================
 
     @Query("UPDATE books SET categoryId = :groupId WHERE id = :bookId")
     suspend fun updateBookGroup(bookId: String, groupId: String?): Int
+
+    @Query("UPDATE books SET categoryId = :groupId WHERE id IN (:bookIds)")
+    suspend fun updateBooksGroup(bookIds: List<String>, groupId: String?): Int
+
+    @Transaction
+    suspend fun moveBooksToGroup(bookIds: List<String>, groupId: String?): Int {
+        val uniqueIds = bookIds.distinct()
+        if (uniqueIds.isEmpty()) return 0
+        if (groupId != null && getGroups().none { it.id == groupId }) {
+            throw IllegalStateException("分组不存在或已被删除")
+        }
+        return uniqueIds.chunked(BATCH_QUERY_CHUNK_SIZE).sumOf { chunk ->
+            updateBooksGroup(chunk, groupId)
+        }
+    }
+
+    @Transaction
+    suspend fun createGroupAndMoveBooks(name: String, bookIds: List<String>): Pair<String, Int> {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "分组名不能为空" }
+        val groupId = UUID.randomUUID().toString()
+        val order = (getGroups().maxOfOrNull { it.sortOrder } ?: -1) + 1
+        insertGroup(
+            CategoryEntity(
+                id = groupId,
+                name = trimmed,
+                sortOrder = order,
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+        val moved = bookIds.distinct().chunked(BATCH_QUERY_CHUNK_SIZE).sumOf { chunk ->
+            updateBooksGroup(chunk, groupId)
+        }
+        return groupId to moved
+    }
+
+    @Transaction
+    suspend fun deleteBooksAndReturnEntities(bookIds: List<String>): List<BookEntity> {
+        val uniqueIds = bookIds.distinct()
+        if (uniqueIds.isEmpty()) return emptyList()
+        val existing = uniqueIds.chunked(BATCH_QUERY_CHUNK_SIZE).flatMap { chunk ->
+            getBooksByIds(chunk)
+        }
+        if (existing.isNotEmpty()) {
+            existing.map { it.id }.chunked(BATCH_QUERY_CHUNK_SIZE).forEach { chunk ->
+                deleteBooksByIds(chunk)
+            }
+        }
+        return existing
+    }
 
 
     /** All shelf tables invalidate this signal; the actual snapshot is read in one transaction. */
@@ -169,6 +225,10 @@ interface LibraryDao {
 
     @Upsert
     suspend fun saveProgress(progress: ReadingProgressEntity)
+
+    companion object {
+        private const val BATCH_QUERY_CHUNK_SIZE = 500
+    }
 }
 
 class ShelfChangedException : IllegalStateException("书籍或分类已变化，请重新拖动")

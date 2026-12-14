@@ -6,9 +6,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
@@ -45,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -65,18 +67,22 @@ internal fun GroupCard(
     group: ShelfGroup,
     drag: ShelfDragState,
     enabled: Boolean,
+    dimmed: Boolean = false,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val cardEnabled = enabled && !dimmed
     val target = ShelfDropTarget.Group(group.id)
+    LaunchedEffect(cardEnabled) { if (!cardEnabled) menuExpanded = false }
     LaunchedEffect(menuExpanded) { drag.openMenus[target] = menuExpanded }
     Column(
         Modifier.shelfDragCard(drag, ShelfDragItem(target, group.name))
+            .alpha(if (dimmed) 0.45f else 1f)
             .fillMaxWidth()
             .combinedClickable(
-                enabled = enabled,
+                enabled = cardEnabled,
                 onClick = onClick,
                 onLongClick = { menuExpanded = true },
             ),
@@ -137,7 +143,7 @@ internal fun GroupCard(
                     Spacer(Modifier.width(2.dp))
                     Box {
                         IconButton(
-                            enabled = enabled,
+                            enabled = cardEnabled,
                             onClick = { menuExpanded = true },
                             modifier = Modifier
                                 .onGloballyPositioned { drag.menus[target] = it.boundsInRoot() }
@@ -207,11 +213,13 @@ internal fun GroupCard(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AddGroupCard(onClick: () -> Unit, enabled: Boolean) {
+internal fun AddGroupCard(onClick: () -> Unit, enabled: Boolean, dimmed: Boolean = false) {
+    val cardEnabled = enabled && !dimmed
     Column(
         Modifier
+            .alpha(if (dimmed) 0.45f else 1f)
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, enabled = enabled),
+            .combinedClickable(onClick = onClick, enabled = cardEnabled),
     ) {
         Card(
             modifier = Modifier
@@ -269,28 +277,36 @@ internal fun BookCard(
     book: ShelfBook,
     drag: ShelfDragState,
     enabled: Boolean,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     onPairBook: () -> Unit,
     canPair: Boolean,
     onOpenBook: (String) -> Unit,
     onDeleteBook: (String) -> Unit,
     onMoveBook: () -> Unit,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val target = ShelfDropTarget.Book(book.id)
-    LaunchedEffect(menuExpanded) { drag.openMenus[target] = menuExpanded }
     Column(
         Modifier.shelfDragCard(drag, ShelfDragItem(target, book.title, book))
             .testTag("shelf-book-${book.id}")
             .semantics {
-                customActions = if (!enabled) emptyList() else buildList {
-                    add(CustomAccessibilityAction("移动到分组") { onMoveBook(); true })
-                    if (canPair) add(CustomAccessibilityAction("与其他书籍创建分类") { onPairBook(); true })
+                if (selectionMode) {
+                    this.selected = selected
+                } else {
+                    customActions = if (!enabled) emptyList() else buildList {
+                        add(CustomAccessibilityAction("移动到分组") { onMoveBook(); true })
+                        if (canPair) add(CustomAccessibilityAction("与其他书籍创建分类") { onPairBook(); true })
+                        add(CustomAccessibilityAction("删除书籍") { onDeleteBook(book.id); true })
+                    }
                 }
             }
             .fillMaxWidth()
             .combinedClickable(
                 enabled = enabled,
-                onClick = { onOpenBook(book.id) },
+                onClick = {
+                    if (selectionMode) onToggleSelect() else onOpenBook(book.id)
+                },
             ),
     ) {
         Box {
@@ -299,7 +315,14 @@ internal fun BookCard(
                     .fillMaxWidth()
                     .height(166.dp)
                     .testTag("shelf-cover-${book.id}")
-                    .shelfDropCover(drag, target),
+                    .shelfDropCover(drag, target)
+                    .then(
+                        if (selectionMode && selected) {
+                            Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                        } else {
+                            Modifier
+                        },
+                    ),
                 shape = RoundedCornerShape(10.dp),
             ) {
                 if (book.coverPath != null) {
@@ -316,57 +339,14 @@ internal fun BookCard(
                     )
                 }
             }
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp),
-            ) {
-                IconButton(
-                    enabled = enabled,
-                    onClick = { menuExpanded = true },
+            if (selectionMode) {
+                BookSelectionBadge(
+                    selected = selected,
                     modifier = Modifier
-                        .onGloballyPositioned { drag.menus[target] = it.boundsInRoot() }
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            MaterialTheme.colorScheme.surface
-                                .copy(alpha = 0.78f),
-                        ),
-                ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "书籍『${book.title}』的更多操作",
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("移动到分组…") },
-                        onClick = {
-                            menuExpanded = false
-                            onMoveBook()
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.DriveFileMove, contentDescription = null)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("与其他书籍创建分类") },
-                        enabled = canPair,
-                        onClick = { menuExpanded = false; onPairBook() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("删除书籍") },
-                        onClick = {
-                            menuExpanded = false
-                            onDeleteBook(book.id)
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Delete, contentDescription = null)
-                        },
-                    )
-                }
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .testTag("shelf-book-check-${book.id}"),
+                )
             }
         }
         Spacer(Modifier.height(8.dp))

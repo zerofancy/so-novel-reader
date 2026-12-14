@@ -1,10 +1,9 @@
 package top.ntutn.sonovelreader.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -24,10 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -40,7 +39,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -76,48 +74,88 @@ fun BookshelfScreen(
     onRequestMoveBook: (bookId: String, bookTitle: String, currentGroupId: String?) -> Unit,
     onCancelMoveBook: () -> Unit,
     onConfirmMoveBook: (targetGroupId: String?) -> Unit,
-    onRequestMoveToNewGroup: (bookId: String) -> Unit,
+    onRequestMoveToNewGroup: (bookIds: List<String>) -> Unit,
     onDropBook: (String, ShelfDropTarget) -> Unit,
+    onEnterSelectionMode: (String?) -> Unit = {},
+    onExitSelectionMode: () -> Unit = {},
+    onToggleBookSelection: (String) -> Unit = {},
+    onToggleSelectAll: () -> Unit = {},
+    onRequestMoveSelected: () -> Unit = {},
+    onRequestDeleteSelected: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var topMenuExpanded by remember { mutableStateOf(false) }
     var pairingBook by remember { mutableStateOf<String?>(null) }
     val grid = rememberLazyGridState()
-    val dragEnabled = !state.importing && !state.organizing && !topMenuExpanded && pairingBook == null &&
-        state.deletingBookId == null && state.deletingGroupId == null && state.editingGroup == null && state.movingBook == null
+    val hasDialog = state.deletingBookIds.isNotEmpty() || state.deletingGroupId != null ||
+        state.editingGroup != null || state.movingBook != null || pairingBook != null
+    val dragEnabled = !state.importing && !state.organizing && !state.selectionMode && !topMenuExpanded && !hasDialog
     val drag = rememberShelfDragState(grid, dragEnabled, state.groups to state.ungroupedBooks)
+    BackHandler(enabled = state.selectionMode && !state.organizing && !hasDialog) {
+        onExitSelectionMode()
+    }
     Column(modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    "我的书架",
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            actions = {
-                Box {
-                    IconButton(onClick = { topMenuExpanded = true }, enabled = !state.organizing) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "更多操作")
+        if (state.selectionMode) {
+            ShelfSelectionTopBar(
+                selectedCount = state.selectedBookIds.size,
+                totalCount = state.ungroupedBooks.size,
+                enabled = !state.organizing,
+                onClose = onExitSelectionMode,
+                onToggleSelectAll = onToggleSelectAll,
+            )
+        } else {
+            TopAppBar(
+                title = {
+                    Text(
+                        "我的书架",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { topMenuExpanded = true }, enabled = !state.organizing) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "更多操作")
+                        }
+                        DropdownMenu(
+                            expanded = topMenuExpanded,
+                            onDismissRequest = { topMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("新建分组") },
+                                onClick = {
+                                    topMenuExpanded = false
+                                    onCreateGroup()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("批量管理") },
+                                enabled = state.ungroupedBooks.isNotEmpty(),
+                                onClick = {
+                                    topMenuExpanded = false
+                                    onEnterSelectionMode(null)
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Checklist, contentDescription = null)
+                                },
+                            )
+                        }
                     }
-                    DropdownMenu(
-                        expanded = topMenuExpanded,
-                        onDismissRequest = { topMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("新建分组") },
-                            onClick = {
-                                topMenuExpanded = false
-                                onCreateGroup()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                            },
-                        )
-                    }
-                }
-            },
-        )
-        Box(Modifier.fillMaxSize().shelfDragContainer(drag, onDropBook)) {
+                },
+            )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .shelfDragContainer(
+                    drag = drag,
+                    onDrop = onDropBook,
+                    onLongPressSelect = { bookId -> onEnterSelectionMode(bookId) },
+                ),
+        ) {
             val groupsEmpty = state.groups.isEmpty()
             val booksEmpty = state.ungroupedBooks.isEmpty()
 
@@ -131,7 +169,7 @@ fun BookshelfScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 8.dp,
-                        bottom = 104.dp,
+                        bottom = if (state.selectionMode) 24.dp else 104.dp,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -143,6 +181,7 @@ fun BookshelfScreen(
                             group = group,
                             drag = drag,
                             enabled = !state.organizing,
+                            dimmed = state.selectionMode,
                             onClick = { onOpenGroup(group) },
                             onRename = { onRenameGroup(group.id) },
                             onDelete = { onRequestDeleteGroup(group.id) },
@@ -154,6 +193,9 @@ fun BookshelfScreen(
                             book = book,
                             drag = drag,
                             enabled = !state.organizing,
+                            selectionMode = state.selectionMode,
+                            selected = book.id in state.selectedBookIds,
+                            onToggleSelect = { onToggleBookSelection(book.id) },
                             onPairBook = { pairingBook = book.id },
                             canPair = state.ungroupedBooks.size > 1,
                             onOpenBook = onOpenBook,
@@ -165,38 +207,31 @@ fun BookshelfScreen(
                     }
                     // 3) "新建分组" 占位卡片
                     item(key = "__create_group__") {
-                        AddGroupCard(onClick = onCreateGroup, enabled = !state.organizing)
+                        AddGroupCard(
+                            onClick = onCreateGroup,
+                            enabled = !state.organizing,
+                            dimmed = state.selectionMode,
+                        )
                     }
                 }
             }
 
-            FloatingActionButton(
-                onClick = { if (!state.organizing) onImport() },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(20.dp)
-                    .onGloballyPositioned { drag.importButton = it.boundsInRoot() },
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "导入 EPUB")
+            if (!state.selectionMode) {
+                FloatingActionButton(
+                    onClick = { if (!state.organizing) onImport() },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(20.dp)
+                        .onGloballyPositioned { drag.importButton = it.boundsInRoot() },
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "导入 EPUB")
+                }
             }
 
             ShelfDragOverlay(drag)
 
             if (state.organizing) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .12f))
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                        }
-                    }, contentAlignment = Alignment.Center) {
-                    Surface(shape = RoundedCornerShape(12.dp)) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(24.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text("正在整理…")
-                        }
-                    }
-                }
+                ShelfOrganizingOverlay()
             }
             if (state.importing) {
                 Box(
@@ -221,6 +256,14 @@ fun BookshelfScreen(
                 }
             }
         }
+        if (state.selectionMode) {
+            ShelfSelectionBottomBar(
+                selectedCount = state.selectedBookIds.size,
+                enabled = !state.organizing,
+                onMove = onRequestMoveSelected,
+                onDelete = onRequestDeleteSelected,
+            )
+        }
     }
 
     pairingBook?.let { sourceId ->
@@ -243,19 +286,12 @@ fun BookshelfScreen(
 
     // ========= 对话框 =========
 
-    // 删除书籍
-    if (state.deletingBookId != null) {
-        AlertDialog(
-            onDismissRequest = onCancelDelete,
-            title = { Text("删除书籍？") },
-            text = { Text("书籍文件和阅读进度都会从本机删除，此操作无法撤销。") },
-            confirmButton = {
-                TextButton(onClick = onConfirmDelete) { Text("删除") }
-            },
-            dismissButton = {
-                TextButton(onClick = onCancelDelete) { Text("取消") }
-            },
-            icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+    // 删除书籍（单本 / 批量）
+    if (state.deletingBookIds.isNotEmpty()) {
+        DeleteBooksConfirmDialog(
+            bookCount = state.deletingBookIds.size,
+            onConfirm = onConfirmDelete,
+            onDismiss = onCancelDelete,
         )
     }
 
@@ -307,7 +343,7 @@ fun BookshelfScreen(
             groups = state.groups,
             onDismiss = onCancelMoveBook,
             onConfirm = onConfirmMoveBook,
-            onCreateNewGroup = { onRequestMoveToNewGroup(mb.bookId) },
+            onCreateNewGroup = { onRequestMoveToNewGroup(mb.bookIds) },
         )
     }
 }

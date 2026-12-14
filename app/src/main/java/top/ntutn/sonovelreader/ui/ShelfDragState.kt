@@ -178,9 +178,14 @@ private suspend fun AwaitPointerEventScope.awaitShelfLongPress(down: PointerInpu
 }
 
 @Composable
-internal fun Modifier.shelfDragContainer(drag: ShelfDragState, onDrop: (String, ShelfDropTarget) -> Unit): Modifier {
+internal fun Modifier.shelfDragContainer(
+    drag: ShelfDragState,
+    onDrop: (String, ShelfDropTarget) -> Unit,
+    onLongPressSelect: (String) -> Unit = {},
+): Modifier {
     val haptics = LocalHapticFeedback.current
     val drop by rememberUpdatedState(onDrop)
+    val longPressSelect by rememberUpdatedState(onLongPressSelect)
     return onGloballyPositioned {
         drag.origin = it.positionInRoot()
         drag.viewport = it.boundsInRoot()
@@ -228,6 +233,9 @@ internal fun Modifier.shelfDragContainer(drag: ShelfDragState, onDrop: (String, 
                         if (session != null && target != null && drag.enabled) {
                             drag.cancel()
                             drop(session.book.id, target.target)
+                        } else if (session != null && !session.dragging && drag.enabled) {
+                            drag.cancel()
+                            longPressSelect(session.book.id)
                         } else if (session != null && drag.enabled) {
                             drag.returnToSource()
                         } else {
@@ -311,7 +319,7 @@ internal fun BoxScope.ShelfDragOverlay(drag: ShelfDragState) {
         Text(when (target?.target) {
             is ShelfDropTarget.Group -> "移入『${target.name}』"
             is ShelfDropTarget.Book -> "与『${target.name}』创建分类"
-            null -> "拖到分类中，或与另一本书创建分类"
+            null -> if (session.dragging) "拖到分类中，或与另一本书创建分类" else "拖动整理分类，松手进入批量选择"
         }, Modifier.padding(12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
