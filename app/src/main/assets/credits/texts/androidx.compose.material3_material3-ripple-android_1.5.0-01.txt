@@ -1,4 +1,4 @@
---- material3-ripple-1.5.0-samples-sources.jar!/androidx/compose/material3/ripple/samples/RippleSamples.kt (original source declaration) ---
+--- material3-ripple-android-1.5.0-sources.jar!/androidMain/androidx/compose/material3/ripple/Ripple.android.kt (original source declaration) ---
 /*
  * Copyright 2026 The Android Open Source Project
  *

@@ -1,6 +1,6 @@
---- navigation-compose-2.10.2-samples-sources.jar!/androidx/navigation/compose/samples/SharedElementSample.kt (original source declaration) ---
+--- navigation-compose-android-2.10.2-sources.jar!/androidMain/androidx/navigation/compose/NavHostController.android.kt (original source declaration) ---
 /*
- * Copyright 2024 The Android Open Source Project
+ * Copyright 2020 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

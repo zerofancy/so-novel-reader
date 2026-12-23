@@ -47,9 +47,9 @@ A resolved graph is necessary but not sufficient: new shaded code/resources
 still require manual review after dependency changes.
 
 KMP Updater now uses the published JitPack coordinate
-`com.github.zerofancy.kmp-updater:kmp-updater-android:v0.4.0` rather than a
+`com.github.zerofancy.updater-suite:kmp-updater-android:v0.6.0` rather than a
 mutable local Maven snapshot. The exact-version source archive and the
-`v0.4.0` tag's MIT / Copyright 2026 zerofancy LICENSE provide attribution
+`v0.6.0` tag's MIT / Copyright 2026 zerofancy LICENSE provide attribution
 evidence. Source fetching and generated source links use JitPack for this group.
 The inventory stores the actual runtime artifact hash; any artifact change
 requires regenerating/reviewing credits, not reusing its version label blindly.

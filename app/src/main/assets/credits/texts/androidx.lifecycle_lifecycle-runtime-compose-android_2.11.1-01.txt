@@ -1,4 +1,4 @@
---- lifecycle-runtime-compose-2.11.1-samples-sources.jar!/androidx/lifecycle/compose/samples/DropUnlessLifecycleSamples.kt (original source declaration) ---
+--- lifecycle-runtime-compose-android-2.11.1-sources.jar!/commonMain/androidx/lifecycle/compose/DropUnlessLifecycle.kt (original source declaration) ---
 /*
  * Copyright 2024 The Android Open Source Project
  *

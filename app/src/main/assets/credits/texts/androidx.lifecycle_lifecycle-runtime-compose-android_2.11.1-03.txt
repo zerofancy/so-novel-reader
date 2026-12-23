@@ -1,6 +1,6 @@
---- lifecycle-runtime-compose-2.11.1-samples-sources.jar!/androidx/lifecycle/compose/samples/RememberLifecycleOwnerSamples.kt (original source declaration) ---
+--- lifecycle-runtime-compose-android-2.11.1-sources.jar!/commonMain/androidx/lifecycle/compose/LifecycleEffect.kt (original source declaration) ---
 /*
- * Copyright 2025 The Android Open Source Project
+ * Copyright 2023 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

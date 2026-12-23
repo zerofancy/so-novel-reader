@@ -1,6 +1,6 @@
---- foundation-layout-1.13.1-samples-sources.jar!/androidx/compose/foundation/layout/samples/AspectRatioSample.kt (original source declaration) ---
+--- foundation-layout-android-1.13.1-sources.jar!/androidMain/androidx/compose/foundation/layout/WindowInsets.android.kt (original source declaration) ---
 /*
- * Copyright 2019 The Android Open Source Project
+ * Copyright 2022 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

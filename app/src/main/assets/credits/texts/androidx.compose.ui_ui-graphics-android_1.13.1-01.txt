@@ -1,4 +1,4 @@
---- ui-graphics-1.13.1-samples-sources.jar!/androidx/compose/ui/graphics/samples/BrushSamples.kt (original source declaration) ---
+--- ui-graphics-android-1.13.1-sources.jar!/androidMain/androidx/compose/ui/graphics/AndroidBlendMode.android.kt (original source declaration) ---
 /*
  * Copyright 2020 The Android Open Source Project
  *

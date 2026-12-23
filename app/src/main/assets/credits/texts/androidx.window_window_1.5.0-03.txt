@@ -1,6 +1,6 @@
---- window-1.5.0-samples-sources.jar!/androidx.window.samples.embedding/SplitAttributesCalculatorSamples.kt (original source declaration) ---
+--- window-1.5.0-sources.jar!/androidx/window/area/EmptyWindowAreaControllerImpl.kt (original source declaration) ---
 /*
- * Copyright 2022 The Android Open Source Project
+ * Copyright 2021 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

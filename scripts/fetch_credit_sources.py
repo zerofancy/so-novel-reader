@@ -16,7 +16,7 @@ def fetch(artifact):
     group, name, version = coordinate.split(':')
     if group == 'io.github.zerofancy':
         return coordinate, 'local Maven sources inspected separately'
-    base = ('https://jitpack.io/' if group == 'com.github.zerofancy.kmp-updater'
+    base = ('https://jitpack.io/' if group.startswith('com.github.')
             else 'https://dl.google.com/dl/android/maven2/' if group.startswith('androidx.')
             else 'https://repo.maven.apache.org/maven2/')
     url = base + f'{group.replace(".", "/")}/{name}/{version}/{name}-{version}-sources.jar'

@@ -12,14 +12,14 @@ SPEC.loader.exec_module(sources)
 class CreditSourceRepositoryTest(unittest.TestCase):
     def test_exact_version_repository_routing(self):
         cases = (
-            ('com.github.zerofancy.kmp-updater:kmp-updater-android:v0.4.0',
-             'https://jitpack.io/com/github/zerofancy/kmp-updater/'
-             'kmp-updater-android/v0.4.0/kmp-updater-android-v0.4.0-sources.jar'),
-            ('androidx.core:core:1.19.1',
-             'https://dl.google.com/dl/android/maven2/androidx/core/core/1.19.1/core-1.19.1-sources.jar'),
-            ('io.ktor:ktor-client-core-jvm:3.6.2',
+            ('com.github.zerofancy.updater-suite:kmp-updater-android:v0.6.0',
+             'https://jitpack.io/com/github/zerofancy/updater-suite/'
+             'kmp-updater-android/v0.6.0/kmp-updater-android-v0.6.0-sources.jar'),
+            ('androidx.core:core:1.20.0',
+             'https://dl.google.com/dl/android/maven2/androidx/core/core/1.20.0/core-1.20.0-sources.jar'),
+            ('io.ktor:ktor-client-core-jvm:3.6.3',
              'https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/'
-             '3.6.2/ktor-client-core-jvm-3.6.2-sources.jar'),
+             '3.6.3/ktor-client-core-jvm-3.6.3-sources.jar'),
         )
         for coordinate, url in cases:
             with self.subTest(coordinate=coordinate), tempfile.TemporaryDirectory() as directory:

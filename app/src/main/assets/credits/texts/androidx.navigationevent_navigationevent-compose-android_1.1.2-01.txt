@@ -1,4 +1,4 @@
---- navigationevent-compose-1.1.2-samples-sources.jar!/androidx/navigationevent/compose/samples/RememberNavigationEventDispatcherOwnerSamples.kt (original source declaration) ---
+--- navigationevent-compose-android-1.1.2-sources.jar!/androidMain/androidx/navigationevent/compose/LocalNavigationEventDispatcherOwner.android.kt (original source declaration) ---
 /*
  * Copyright 2025 The Android Open Source Project
  *

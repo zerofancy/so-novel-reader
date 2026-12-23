@@ -1,6 +1,6 @@
---- foundation-layout-1.13.1-samples-sources.jar!/androidx/compose/foundation/layout/samples/GridSample.kt (original source declaration) ---
+--- foundation-layout-android-1.13.1-sources.jar!/commonMain/androidx/compose/foundation/layout/BoxWithConstraints.kt (original source declaration) ---
 /*
- * Copyright 2026 The Android Open Source Project
+ * Copyright 2021 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

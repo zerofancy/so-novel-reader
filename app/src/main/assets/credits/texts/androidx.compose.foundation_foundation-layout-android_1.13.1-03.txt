@@ -1,6 +1,6 @@
---- foundation-layout-1.13.1-samples-sources.jar!/androidx/compose/foundation/layout/samples/FlexBoxSample.kt (original source declaration) ---
+--- foundation-layout-android-1.13.1-sources.jar!/commonMain/androidx/compose/foundation/layout/Arrangement.kt (original source declaration) ---
 /*
- * Copyright 2025 The Android Open Source Project
+ * Copyright 2020 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

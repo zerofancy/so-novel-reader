@@ -1,6 +1,6 @@
---- foundation-1.13.1-samples-sources.jar!/androidx/compose/foundation/samples/KeyboardFormSamples.kt (original source declaration) ---
+--- foundation-android-1.13.1-sources.jar!/androidMain/androidx/compose/foundation/gestures/Scrollable.android.kt (original source declaration) ---
 /*
- * Copyright 2026 The Android Open Source Project
+ * Copyright 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

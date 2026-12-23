@@ -1,6 +1,6 @@
---- ui-tooling-preview-android-1.13.1-sources.jar!/commonMain/androidx/compose/ui/tooling/preview/Preview.kt (original source declaration) ---
+--- ui-tooling-preview-android-1.13.1-sources.jar!/commonMain/androidx/compose/ui/tooling/preview/PreviewWrapper.kt (original source declaration) ---
 /*
- * Copyright 2019 The Android Open Source Project
+ * Copyright 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

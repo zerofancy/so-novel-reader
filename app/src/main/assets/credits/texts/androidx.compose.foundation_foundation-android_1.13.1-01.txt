@@ -1,4 +1,4 @@
---- foundation-1.13.1-samples-sources.jar!/androidx/compose/foundation/samples/AnchoredDraggableSample.kt (original source declaration) ---
+--- foundation-android-1.13.1-sources.jar!/androidMain/androidx/compose/foundation/AndroidExternalSurface.android.kt (original source declaration) ---
 /*
  * Copyright 2023 The Android Open Source Project
  *

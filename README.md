@@ -31,8 +31,8 @@
 
 ## 构建与运行
 
-更新检测使用 `com.github.zerofancy.kmp-updater:kmp-updater:v0.4.0` 核心库，沿用本项目的设置页界面和浏览器下载流程。
-该版本通过 [JitPack](https://jitpack.io/#zerofancy/kmp-updater/v0.4.0) 分发，项目已配置仓库，无需从相邻源码仓库发布到本地 Maven。
+更新检测使用 `com.github.zerofancy.updater-suite:kmp-updater:v0.6.0` 核心库，沿用本项目的设置页界面和浏览器下载流程。
+该版本通过 [JitPack](https://jitpack.io/#zerofancy/updater-suite/v0.6.0) 分发，项目已配置仓库，无需从相邻源码仓库发布到本地 Maven。
 使用 Android Studio 打开项目并等待 Gradle 同步完成，运行 `app` 配置。
 
 也可以在项目根目录使用 Gradle Wrapper：

@@ -1,6 +1,6 @@
---- ui-text-android-1.13.1-sources.jar!/androidMain/androidx/compose/ui/text/android/BoringLayoutFactory.android.kt (original source declaration) ---
+--- ui-text-android-1.13.1-sources.jar!/androidMain/androidx/compose/ui/text/android/InlineClassUtils.android.kt (original source declaration) ---
 /*
- * Copyright 2018 The Android Open Source Project
+ * Copyright 2023 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.

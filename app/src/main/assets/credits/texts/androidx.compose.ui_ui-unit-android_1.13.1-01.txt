@@ -1,4 +1,4 @@
---- ui-unit-1.13.1-samples-sources.jar!/androidx/compose/ui/unit/samples/DensitySample.kt (original source declaration) ---
+--- ui-unit-android-1.13.1-sources.jar!/androidMain/androidx/compose/ui/unit/AndroidDensity.android.kt (original source declaration) ---
 /*
  * Copyright 2020 The Android Open Source Project
  *
