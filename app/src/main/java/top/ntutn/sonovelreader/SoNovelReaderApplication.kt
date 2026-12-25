@@ -5,7 +5,6 @@ import androidx.room.Room
 import top.ntutn.sonovelreader.data.BookmarkRepository
 import top.ntutn.sonovelreader.data.BookRepository
 import top.ntutn.sonovelreader.data.ProgressRepository
-import top.ntutn.sonovelreader.data.SaepPolicyManager
 import top.ntutn.sonovelreader.data.SettingsRepository
 import top.ntutn.sonovelreader.data.local.LibraryDatabase
 import top.ntutn.sonovelreader.tts.SystemTtsVoiceCatalog
@@ -51,7 +50,6 @@ class AppContainer(application: Application) : AutoCloseable {
         applicationScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         database.close()
     }
-    val saepPolicyManager = SaepPolicyManager(application)
     val ttsPlaybackManager = TtsPlaybackManager(application)
     val ttsVoiceCatalog = SystemTtsVoiceCatalog(application)
 }

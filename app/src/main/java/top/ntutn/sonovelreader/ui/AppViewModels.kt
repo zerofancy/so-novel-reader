@@ -24,9 +24,6 @@ class AppViewModelFactory(
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
             SettingsViewModel(container) as T
 
-        modelClass.isAssignableFrom(AiOperationSettingsViewModel::class.java) ->
-            AiOperationSettingsViewModel(container) as T
-
         modelClass.isAssignableFrom(GroupShelfViewModel::class.java) -> {
             val id = groupId ?: throw IllegalArgumentException("缺少 groupId 以创建 GroupShelfViewModel")
             val name = groupName ?: throw IllegalArgumentException("缺少 groupName 以创建 GroupShelfViewModel")
