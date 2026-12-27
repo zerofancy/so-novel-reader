@@ -164,15 +164,15 @@ fun BookshelfScreen(
             } else {
                 LazyVerticalGrid(
                     state = grid,
-                    columns = GridCells.Adaptive(112.dp),
+                    columns = GridCells.Adaptive(SHELF_GRID_MIN_COLUMN_WIDTH),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 14.dp,
+                        end = 14.dp,
                         top = 8.dp,
                         bottom = if (state.selectionMode) 24.dp else 104.dp,
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize().testTag("shelf-grid"),
                 ) {
                     // 1) 分组卡片

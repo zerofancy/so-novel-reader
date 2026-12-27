@@ -10,6 +10,7 @@ class GeneratedBookCoverTest {
     @Test
     fun sameTitleAlwaysProducesSameStyle() {
         assertEquals(generatedCoverStyle("三体"), generatedCoverStyle("三体"))
+        assertEquals(generatedCoverStyle("  三体  "), generatedCoverStyle("三体"))
     }
 
     @Test
@@ -22,12 +23,17 @@ class GeneratedBookCoverTest {
     }
 
     @Test
-    fun backgroundHslComponentsStayWithinConfiguredRanges() {
+    fun backgroundHslComponentsStayWithinClothBindingRanges() {
         listOf("三体", "活着", "1984", "The Hobbit", "百年孤独", "局外人").forEach { title ->
-            val hsl = generatedCoverStyle(title).background.toHsl()
+            val style = generatedCoverStyle(title)
+            val bgHsl = style.background.toHsl()
+            val bandHsl = style.band.toHsl()
+            val spineHsl = style.spine.toHsl()
 
-            assertTrue("saturation for $title was ${hsl[1]}", hsl[1] in 0.415f..0.585f)
-            assertTrue("lightness for $title was ${hsl[2]}", hsl[2] in 0.355f..0.485f)
+            assertTrue("saturation for $title was ${bgHsl[1]}", bgHsl[1] in 0.355f..0.545f)
+            assertTrue("lightness for $title was ${bgHsl[2]}", bgHsl[2] in 0.115f..0.345f)
+            assertTrue("band should be lighter than background for $title", bandHsl[2] > bgHsl[2])
+            assertTrue("spine should be darker than background for $title", spineHsl[2] < bgHsl[2])
         }
     }
 
@@ -36,27 +42,22 @@ class GeneratedBookCoverTest {
         repeat(10_000) { index ->
             val style = generatedCoverStyle("书名-$index-${index * 31}")
             assertTrue(
-                "contrast for title $index was ${contrastRatio(style.background, style.foreground)}",
+                "title contrast on band for $index was ${contrastRatio(style.band, style.foreground)}",
+                contrastRatio(style.band, style.foreground) >= 4.5f,
+            )
+            assertTrue(
+                "title contrast on background for $index was ${contrastRatio(style.background, style.foreground)}",
                 contrastRatio(style.background, style.foreground) >= 4.5f,
             )
         }
     }
 
     @Test
-    fun extractsFirstHanCharacterBeforeUsingFallback() {
-        assertEquals("三", firstCoverCharacter("《三体》"))
-        assertEquals("汉", firstCoverCharacter("ABC · 汉字"))
-        assertEquals("扩", firstCoverCharacter("🚀《扩展》"))
-        assertEquals("𠀀", firstCoverCharacter("【𠀀】扩展区"))
-    }
-
-    @Test
-    fun fallsBackToFirstNonWhitespaceUnicodeCharacter() {
-        assertEquals("T", firstCoverCharacter("The Hobbit"))
-        assertEquals("1", firstCoverCharacter("  1984"))
-        assertEquals("🚀", firstCoverCharacter("  🚀 Space"))
-        assertEquals("书", firstCoverCharacter("   \n\t"))
-        assertEquals("书", firstCoverCharacter(""))
+    fun coverDisplayTitleTrimsAndFallsBackWhenBlank() {
+        assertEquals("三体", coverDisplayTitle("  三体  "))
+        assertEquals("The Hobbit", coverDisplayTitle("The Hobbit"))
+        assertEquals("无题", coverDisplayTitle("   \n\t"))
+        assertEquals("无题", coverDisplayTitle(""))
     }
 }
 

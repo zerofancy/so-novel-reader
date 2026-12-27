@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import top.ntutn.sonovelreader.data.GroupShelfUiState
 import top.ntutn.sonovelreader.data.ShelfBook
 import top.ntutn.sonovelreader.data.ShelfGroup
 
@@ -121,7 +122,7 @@ class BookshelfDragUiTest {
             rule.onNodeWithTag("shelf-grid").performTouchInput { down(source) }
             rule.mainClock.advanceTimeBy(700)
             rule.onNodeWithTag("shelf-grid").performTouchInput { moveTo(Offset(25f, 2f)) }
-            rule.mainClock.advanceTimeBy(6000)
+            rule.mainClock.advanceTimeBy(10_000)
             // The initial source has scrolled offscreen; the shared gesture must still be alive.
             rule.onNodeWithTag("shelf-drag-preview").assertExists()
             val target = rule.onNodeWithTag("shelf-group-g", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center - root
@@ -282,7 +283,7 @@ class BookshelfDragUiTest {
             rule.onNodeWithTag("shelf-grid").performTouchInput { down(source) }
             rule.mainClock.advanceTimeBy(700)
             rule.onNodeWithTag("shelf-grid").performTouchInput { moveTo(Offset(25f, 2f)) }
-            rule.mainClock.advanceTimeBy(6000)
+            rule.mainClock.advanceTimeBy(10_000)
             rule.onNodeWithTag("shelf-group-g", useUnmergedTree = true).assertIsDisplayed()
             rule.onNodeWithTag("shelf-grid").performTouchInput { moveTo(Offset(1f, gridBounds.height / 2)); up() }
             rule.mainClock.advanceTimeBy(32)
@@ -293,6 +294,43 @@ class BookshelfDragUiTest {
         } finally { rule.mainClock.autoAdvance = true }
         assertNull(opened)
         assertNull(dropped)
+    }
+
+    @Test fun shelfCoversUseStandardBookAspectRatio() {
+        rule.setContent { Shelf(initial) }
+        val bookBounds = rule.onNodeWithTag("shelf-cover-a", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val groupBounds = rule.onNodeWithTag("shelf-group-g", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(BOOK_COVER_ASPECT_RATIO, bookBounds.width / bookBounds.height, 0.02f)
+        assertEquals(BOOK_COVER_ASPECT_RATIO, groupBounds.width / groupBounds.height, 0.02f)
+    }
+
+    @Test fun groupShelfCoversUseStandardBookAspectRatio() {
+        rule.setContent {
+            MaterialTheme {
+                GroupShelfScreen(
+                    state = GroupShelfUiState(groupId = "g", groupName = "历史", books = books),
+                    groups = initial.groups,
+                    onBack = {},
+                    onOpenBook = {},
+                    onDeleteBook = {},
+                    onConfirmDelete = {},
+                    onCancelDelete = {},
+                    onRenameGroup = {},
+                    onRequestDeleteGroup = {},
+                    onCancelDeleteGroup = {},
+                    onConfirmDeleteGroup = {},
+                    onDismissEditGroup = {},
+                    onConfirmEditGroup = {},
+                    onRequestMoveBook = { _, _ -> },
+                    onCancelMoveBook = {},
+                    onConfirmMoveBook = {},
+                    onRequestMoveToNewGroup = {},
+                    showRenameDialog = false,
+                )
+            }
+        }
+        val bookBounds = rule.onNodeWithTag("group-shelf-cover-a", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(BOOK_COVER_ASPECT_RATIO, bookBounds.width / bookBounds.height, 0.02f)
     }
 
 }

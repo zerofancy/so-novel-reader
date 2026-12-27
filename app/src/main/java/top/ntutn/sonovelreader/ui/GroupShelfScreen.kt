@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -170,15 +171,15 @@ fun GroupShelfScreen(
                 EmptyGroup()
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(112.dp),
+                    columns = GridCells.Adaptive(SHELF_GRID_MIN_COLUMN_WIDTH),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 14.dp,
+                        end = 14.dp,
                         top = 8.dp,
                         bottom = 24.dp,
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize().testTag("group-shelf-grid"),
                 ) {
                     items(state.books, key = ShelfBook::id) { book ->
@@ -331,15 +332,20 @@ private fun GroupBookCard(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(166.dp)
+                    .aspectRatio(BOOK_COVER_ASPECT_RATIO)
+                    .testTag("group-shelf-cover-${book.id}")
                     .then(
                         if (selectionMode && selected) {
-                            Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                            Modifier.border(
+                                2.5.dp,
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(BOOK_COVER_CORNER_RADIUS),
+                            )
                         } else {
                             Modifier
                         },
                     ),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(BOOK_COVER_CORNER_RADIUS),
             ) {
                 if (book.coverPath != null) {
                     AsyncImage(
@@ -360,21 +366,22 @@ private fun GroupBookCard(
                     selected = selected,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
+                        .padding(4.dp)
                         .testTag("group-book-check-${book.id}"),
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             book.title,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Medium,
         )
         Text(
             book.authors,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

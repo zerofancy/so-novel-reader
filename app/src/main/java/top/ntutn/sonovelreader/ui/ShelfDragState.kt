@@ -274,7 +274,7 @@ internal fun Modifier.shelfDragCard(drag: ShelfDragState, item: ShelfDragItem): 
 internal fun Modifier.shelfDropCover(drag: ShelfDragState, target: ShelfDropTarget): Modifier {
     val active = drag.target?.target == target
     return onGloballyPositioned { drag.covers[target] = it.boundsInRoot() }
-        .then(if (active) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
+        .then(if (active) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(BOOK_COVER_CORNER_RADIUS)) else Modifier)
 }
 
 @Composable
@@ -300,18 +300,18 @@ internal fun BoxScope.ShelfDragOverlay(drag: ShelfDragState) {
             scaleX = previewScale
             scaleY = previewScale
             transformOrigin = TransformOrigin(0f, 0f)
-            shape = RoundedCornerShape(10.dp)
+            shape = RoundedCornerShape(BOOK_COVER_CORNER_RADIUS)
             clip = true
             shadowElevation = 12.dp.toPx() * (1f - progress)
         }
         .background(MaterialTheme.colorScheme.surface)
         .testTag(if (session.returning) "shelf-return-preview" else "shelf-drag-preview")) {
-        Box(Modifier.fillMaxWidth().height(166.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(BOOK_COVER_ASPECT_RATIO)) {
             val book = session.book
             if (book.coverPath != null) AsyncImage(File(book.coverPath), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else GeneratedBookCover(book.title, Modifier.fillMaxSize())
         }
-        Text(session.book.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(session.book.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (session.returning) return
     val target = drag.target

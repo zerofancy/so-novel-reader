@@ -15,14 +15,13 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,6 +55,13 @@ import coil3.compose.AsyncImage
 import java.io.File
 import top.ntutn.sonovelreader.data.ShelfBook
 import top.ntutn.sonovelreader.data.ShelfGroup
+
+/** 标准书籍封面宽高比（2:3）。 */
+internal const val BOOK_COVER_ASPECT_RATIO = 2f / 3f
+
+/** 书架网格最小列宽与卡片圆角，手机竖屏默认展示约 4 列紧凑书籍封面。 */
+internal val SHELF_GRID_MIN_COLUMN_WIDTH = 76.dp
+internal val BOOK_COVER_CORNER_RADIUS = 8.dp
 
 // ================================================
 // 分组卡片
@@ -91,29 +97,29 @@ internal fun GroupCard(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(166.dp)
+                    .aspectRatio(BOOK_COVER_ASPECT_RATIO)
                     .testTag("shelf-group-${group.id}")
                     .shelfDropCover(drag, target),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(BOOK_COVER_CORNER_RADIUS),
             ) {
                 Column(
                     Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f))
-                        .padding(12.dp),
+                        .padding(8.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         Icons.Default.Folder,
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(32.dp),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         group.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -121,85 +127,85 @@ internal fun GroupCard(
                     )
                 }
             }
-            // 右上角：数量角标 + 更多按钮
+            // 左上角：数量角标
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+                    .height(18.dp),
+            ) {
+                Text(
+                    "${group.bookCount}",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
+            // 右上角：更多按钮
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp),
+                    .padding(4.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.height(20.dp),
-                    ) {
-                        Text(
-                            "${group.bookCount}",
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(2.dp))
-                    Box {
-                        IconButton(
-                            enabled = cardEnabled,
-                            onClick = { menuExpanded = true },
-                            modifier = Modifier
-                                .onGloballyPositioned { drag.menus[target] = it.boundsInRoot() }
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    MaterialTheme.colorScheme.surface
-                                        .copy(alpha = 0.78f),
-                                ),
-                        ) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = "分组「${group.name}」的更多操作",
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("重命名分组") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRename()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("删除分组") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onDelete()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null)
-                                },
-                            )
-                        }
-                    }
+                IconButton(
+                    enabled = cardEnabled,
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier
+                        .onGloballyPositioned { drag.menus[target] = it.boundsInRoot() }
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.surface
+                                .copy(alpha = 0.78f),
+                        ),
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "分组「${group.name}」的更多操作",
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("重命名分组") },
+                        onClick = {
+                            menuExpanded = false
+                            onRename()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Edit, contentDescription = null)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("删除分组") },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Delete, contentDescription = null)
+                        },
+                    )
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         // 名字占位：为了与书籍卡片底部的两行标题对齐，保持布局平衡
         Text(
             group.name,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Medium,
         )
         Text(
             "分组 · ${group.bookCount} 本",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -224,8 +230,8 @@ internal fun AddGroupCard(onClick: () -> Unit, enabled: Boolean, dimmed: Boolean
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(166.dp),
-            shape = RoundedCornerShape(10.dp),
+                .aspectRatio(BOOK_COVER_ASPECT_RATIO),
+            shape = RoundedCornerShape(BOOK_COVER_CORNER_RADIUS),
         ) {
             Column(
                 Modifier
@@ -233,28 +239,29 @@ internal fun AddGroupCard(onClick: () -> Unit, enabled: Boolean, dimmed: Boolean
                     .background(
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     )
-                    .padding(12.dp),
+                    .padding(8.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     Icons.Default.Add,
                     contentDescription = null,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(28.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "新建分组",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             "新建分组",
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Medium,
@@ -262,7 +269,7 @@ internal fun AddGroupCard(onClick: () -> Unit, enabled: Boolean, dimmed: Boolean
         )
         Text(
             " ", // 占位：保持与书籍/分组卡片相同两行高度
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
         )
     }
 }
@@ -313,17 +320,21 @@ internal fun BookCard(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(166.dp)
+                    .aspectRatio(BOOK_COVER_ASPECT_RATIO)
                     .testTag("shelf-cover-${book.id}")
                     .shelfDropCover(drag, target)
                     .then(
                         if (selectionMode && selected) {
-                            Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                            Modifier.border(
+                                2.5.dp,
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(BOOK_COVER_CORNER_RADIUS),
+                            )
                         } else {
                             Modifier
                         },
                     ),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(BOOK_COVER_CORNER_RADIUS),
             ) {
                 if (book.coverPath != null) {
                     AsyncImage(
@@ -344,21 +355,22 @@ internal fun BookCard(
                     selected = selected,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
+                        .padding(4.dp)
                         .testTag("shelf-book-check-${book.id}"),
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             book.title,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Medium,
         )
         Text(
             book.authors,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
