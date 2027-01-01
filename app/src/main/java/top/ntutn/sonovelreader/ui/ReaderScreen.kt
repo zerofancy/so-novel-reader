@@ -11,38 +11,24 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -59,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
@@ -77,12 +64,13 @@ import top.ntutn.sonovelreader.tts.progressAt
 fun ReaderScreen(
     viewModel: ReaderViewModel,
     onBack: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenFonts: () -> Unit = {},
     onMessage: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var controlsVisible by remember { mutableStateOf(true) }
     val controlsTransition = updateTransition(controlsVisible, label = "reader-controls")
+    var activePanel by remember { mutableStateOf<ReaderControlPanel?>(null) }
     var showToc by remember { mutableStateOf(false) }
     var pendingFragment by remember { mutableStateOf<String?>(null) }
     var jumpToken by remember { mutableIntStateOf(0) }
@@ -120,6 +108,9 @@ fun ReaderScreen(
     LaunchedEffect(playback.error) {
         playback.error?.let(onMessage)
     }
+    LaunchedEffect(activePanel) {
+        if (activePanel == ReaderControlPanel.TTS) viewModel.loadTtsVoices()
+    }
 
     DisposableEffect(state.settings.keepScreenOn, view) {
         val old = view.keepScreenOn
@@ -152,7 +143,11 @@ fun ReaderScreen(
         }
     }
     BackHandler {
-        if (showToc) showToc = false else onBack()
+        when {
+            showToc -> showToc = false
+            activePanel != null -> activePanel = null
+            else -> onBack()
+        }
     }
 
     bookmarkSnapshot?.let { snapshot ->
@@ -166,7 +161,7 @@ fun ReaderScreen(
     val pageTurner = remember(viewModel) { ReaderPageTurner() }
     ReaderVolumeKeys(pageTurner,
         enabled = !controlsTransition.currentState && !controlsTransition.targetState &&
-            !showToc && bookmarkSnapshot == null && !state.loading && !state.contentLoading &&
+            !showToc && activePanel == null && bookmarkSnapshot == null && !state.loading && !state.contentLoading &&
             state.error == null && state.parsedBook != null && state.locator != null && state.content != null,
         viewModel = viewModel, renderedState = state)
     CompositionLocalProvider(LocalReaderPageTurner provides pageTurner,
@@ -238,6 +233,14 @@ fun ReaderScreen(
                         book.chapters.getOrNull(index)?.let { offset to it.title.ifBlank { "第 ${index + 1} 章" } }
                     }.toMap(),
                 ) {
+                    val onToggleControls = {
+                        if (controlsVisible) {
+                            controlsVisible = false
+                            activePanel = null
+                        } else {
+                            controlsVisible = true
+                        }
+                    }
                     when (state.settings.readingMode) {
                         ReadingMode.SCROLL ->
                         VerticalReader(
@@ -251,7 +254,7 @@ fun ReaderScreen(
                             jumpToken = jumpToken + state.bookmarkJumpToken,
                             hasPreviousChapter = locator.chapterIndex > 0,
                             hasNextChapter = locator.chapterIndex < book.chapters.lastIndex,
-                            onToggleControls = { controlsVisible = !controlsVisible },
+                            onToggleControls = onToggleControls,
                             onProgress = { fraction ->
                                 viewModel.updateReaderFraction(fraction, locator.chapterHref, renderedJumpToken, renderedGeneration)
                             },
@@ -277,7 +280,7 @@ fun ReaderScreen(
                             jumpToken = jumpToken + state.bookmarkJumpToken,
                             hasPreviousChapter = locator.chapterIndex > 0,
                             hasNextChapter = locator.chapterIndex < book.chapters.lastIndex,
-                            onToggleControls = { controlsVisible = !controlsVisible },
+                            onToggleControls = onToggleControls,
                             onProgress = { fraction ->
                                 viewModel.updateReaderFraction(fraction, locator.chapterHref, renderedJumpToken, renderedGeneration)
                             },
@@ -303,7 +306,7 @@ fun ReaderScreen(
                             jumpToken = jumpToken + state.bookmarkJumpToken,
                             hasPreviousChapter = locator.chapterIndex > 0,
                             hasNextChapter = locator.chapterIndex < book.chapters.lastIndex,
-                            onToggleControls = { controlsVisible = !controlsVisible },
+                            onToggleControls = onToggleControls,
                             onProgress = { fraction ->
                                 viewModel.updateReaderFraction(fraction, locator.chapterHref, renderedJumpToken, renderedGeneration)
                             },
@@ -318,7 +321,12 @@ fun ReaderScreen(
 
                 }
                 controlsTransition.AnimatedVisibility(visible = { it }, modifier = Modifier.align(Alignment.TopCenter)) {
-                    Surface(color = palette.background, tonalElevation = 3.dp, shadowElevation = 3.dp) {
+                    Surface(
+                        modifier = Modifier.testTag("reader-top-bar"),
+                        color = palette.background,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 3.dp,
+                    ) {
                         TopAppBar(
                             title = {
                                 Column {
@@ -342,9 +350,6 @@ fun ReaderScreen(
                                     bookmarkSnapshot = locator
                                     bookmarkTitle = chapter.title.ifBlank { "第 ${locator.chapterIndex + 1} 章" }
                                 }) { Icon(Icons.Default.BookmarkAdd, contentDescription = "添加书签") }
-                                IconButton(onClick = { showToc = true }) {
-                                    Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = "目录")
-                                }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = palette.background,
@@ -357,60 +362,38 @@ fun ReaderScreen(
                 }
 
                 controlsTransition.AnimatedVisibility(visible = { it }, modifier = Modifier.align(Alignment.BottomCenter)) {
-                    BottomAppBar(
-                        modifier = Modifier.navigationBarsPadding(),
-                        containerColor = palette.background,
-                        contentColor = palette.foreground,
-                    ) {
-                        IconButton(
-                            onClick = onPreviousChapter,
-                            enabled = locator.chapterIndex > 0,
-                        ) { Icon(Icons.Default.ChevronLeft, contentDescription = "上一章") }
-                        Spacer(Modifier.weight(1f))
-                        Text("${locator.chapterIndex + 1} / ${book.chapters.size}", style = MaterialTheme.typography.labelLarge)
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(onClick = {
+                    ReaderControlsBar(
+                        bookId = book.book.id,
+                        chapterIndex = locator.chapterIndex,
+                        chapterCount = book.chapters.size,
+                        settings = state.settings,
+                        palette = palette,
+                        fontCatalog = state.fontCatalog,
+                        selectingFontId = state.selectingFontId,
+                        ttsPlayback = playback,
+                        ttsVoices = state.ttsVoices,
+                        activePanel = activePanel,
+                        onActivePanelChange = { activePanel = it },
+                        onOpenToc = { showToc = true },
+                        onPreviousChapter = onPreviousChapter,
+                        onNextChapter = onNextChapter,
+                        onModeChange = { mode ->
                             viewModel.flushProgress()
-                            viewModel.setMode(
-                                when (state.settings.readingMode) {
-                                    ReadingMode.SCROLL -> ReadingMode.PAGED
-                                    ReadingMode.PAGED -> ReadingMode.FLIP
-                                    ReadingMode.FLIP -> ReadingMode.SCROLL
-                                }
-                            )
-                        }) {
-                            Icon(
-                                when (state.settings.readingMode) {
-                                    ReadingMode.SCROLL -> Icons.Default.SwapVert
-                                    ReadingMode.PAGED -> Icons.Default.SwapHoriz
-                                    ReadingMode.FLIP -> Icons.AutoMirrored.Filled.MenuBook
-                                },
-                                contentDescription = "切换阅读方式",
-                            )
-                        }
-                        IconButton(onClick = toggleTts) {
-                            if (playback.bookId == book.book.id && playback.status == TtsPlaybackStatus.PREPARING) {
-                                CircularProgressIndicator(Modifier.width(22.dp).height(22.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(
-                                    if (playback.bookId == book.book.id && playback.status == TtsPlaybackStatus.PLAYING) {
-                                        Icons.Default.Pause
-                                    } else {
-                                        Icons.Default.PlayArrow
-                                    },
-                                    contentDescription = if (playback.status == TtsPlaybackStatus.PLAYING) "暂停朗读" else "开始朗读",
-                                )
-                            }
-                        }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = "阅读设置")
-                        }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(
-                            onClick = onNextChapter,
-                            enabled = locator.chapterIndex < book.chapters.lastIndex,
-                        ) { Icon(Icons.Default.ChevronRight, contentDescription = "下一章") }
-                    }
+                            viewModel.setMode(mode)
+                        },
+                        onFontSelect = { fontId -> viewModel.selectFont(fontId, onMessage) },
+                        onOpenFonts = onOpenFonts,
+                        onFontSizeChange = viewModel::setFontSize,
+                        onLineHeightChange = viewModel::setLineHeight,
+                        onFirstLineIndentChange = viewModel::setFirstLineIndent,
+                        onParagraphSpacingChange = viewModel::setParagraphSpacing,
+                        onThemeChange = viewModel::setTheme,
+                        onKeepScreenOnChange = viewModel::setKeepScreenOn,
+                        onToggleTts = toggleTts,
+                        onTtsRateChange = viewModel::setTtsRate,
+                        onTtsPitchChange = viewModel::setTtsPitch,
+                        onTtsVoiceChange = viewModel::setTtsVoiceName,
+                    )
                 }
 
                 if (showToc) {

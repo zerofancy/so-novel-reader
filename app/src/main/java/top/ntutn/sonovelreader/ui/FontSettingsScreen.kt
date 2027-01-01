@@ -93,7 +93,7 @@ internal fun FontSettingsContent(
     }
     Scaffold(topBar = {
         TopAppBar(title = { Text("阅读字体") }, navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回阅读设置") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
         }, actions = {
             TextButton(onClick = { onImport(false) }, enabled = !importing && !catalog.loading && catalog.error == null) {
                 Text(if (importing) "正在导入…" else "导入字体")

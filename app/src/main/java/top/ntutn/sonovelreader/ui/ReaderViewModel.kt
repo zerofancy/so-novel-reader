@@ -15,9 +15,13 @@ import top.ntutn.sonovelreader.data.ParsedBook
 import top.ntutn.sonovelreader.data.ReaderContent
 import top.ntutn.sonovelreader.data.ReaderLocator
 import top.ntutn.sonovelreader.data.ReaderSettings
+import top.ntutn.sonovelreader.data.ReaderTheme
 import top.ntutn.sonovelreader.data.ReadingMode
+import top.ntutn.sonovelreader.data.fonts.FontCatalogState
+import top.ntutn.sonovelreader.data.fonts.FontException
 import top.ntutn.sonovelreader.tts.TtsPlaybackStatus
 import top.ntutn.sonovelreader.tts.TtsPlaybackState
+import top.ntutn.sonovelreader.tts.TtsVoiceCatalogState
 
 data class ReaderUiState(
     val bookmarks: List<BookmarkEntity> = emptyList(),
@@ -33,9 +37,12 @@ data class ReaderUiState(
     val contentLoading: Boolean = false,
     val settings: ReaderSettings = ReaderSettings(),
     val font: top.ntutn.sonovelreader.data.fonts.ResolvedReaderFont? = null,
+    val fontCatalog: FontCatalogState = FontCatalogState(),
+    val selectingFontId: String? = null,
     val layoutGeneration: Int = 0,
     val error: String? = null,
     val ttsPlayback: TtsPlaybackState = TtsPlaybackState(),
+    val ttsVoices: TtsVoiceCatalogState = TtsVoiceCatalogState(),
 )
 
 class ReaderViewModel(
@@ -48,6 +55,8 @@ class ReaderViewModel(
     private var loadJob: Job? = null
     private var chapterJob: Job? = null
     private var bookmarksJob: Job? = null
+    private var fontSelectionJob: Job? = null
+    private var fontSelectionGeneration = 0
     private var restartTtsAtLocator = false
 
     fun observeBookmarks() {
@@ -121,6 +130,11 @@ class ReaderViewModel(
                     it.copy(settings = appearance.settings, font = appearance.font,
                         layoutGeneration = it.layoutGeneration + if (changed) 1 else 0)
                 }
+            }
+        }
+        viewModelScope.launch {
+            container.fontRepository.catalog.collect { catalog ->
+                mutableState.update { it.copy(fontCatalog = catalog) }
             }
         }
         viewModelScope.launch {
@@ -198,6 +212,60 @@ class ReaderViewModel(
     }
 
     fun setMode(value: ReadingMode) = viewModelScope.launch { container.settingsRepository.setReadingMode(value) }
+    fun setFontSize(value: Int) = viewModelScope.launch { container.settingsRepository.setFontSize(value) }
+    fun setLineHeight(value: Float) = viewModelScope.launch { container.settingsRepository.setLineHeight(value) }
+    fun setFirstLineIndent(value: Boolean) = viewModelScope.launch { container.settingsRepository.setFirstLineIndent(value) }
+    fun setParagraphSpacing(value: Int) = viewModelScope.launch { container.settingsRepository.setParagraphSpacing(value) }
+    fun setTheme(value: ReaderTheme) = viewModelScope.launch { container.settingsRepository.setTheme(value) }
+    fun setKeepScreenOn(value: Boolean) = viewModelScope.launch { container.settingsRepository.setKeepScreenOn(value) }
+
+    fun setTtsRate(value: Float) = updateTtsSettings(mutableState.value.settings.copy(ttsRate = value.coerceIn(0.5f, 2f))) {
+        container.settingsRepository.setTtsRate(value)
+    }
+
+    fun setTtsPitch(value: Float) = updateTtsSettings(mutableState.value.settings.copy(ttsPitch = value.coerceIn(0.5f, 2f))) {
+        container.settingsRepository.setTtsPitch(value)
+    }
+
+    fun setTtsVoiceName(value: String?) = updateTtsSettings(mutableState.value.settings.copy(ttsVoiceName = value)) {
+        container.settingsRepository.setTtsVoiceName(value)
+    }
+
+    fun loadTtsVoices() {
+        val current = mutableState.value.ttsVoices
+        if (current.loading || current.voices.isNotEmpty()) return
+        viewModelScope.launch {
+            mutableState.update { it.copy(ttsVoices = TtsVoiceCatalogState(loading = true)) }
+            val loaded = container.ttsVoiceCatalog.load()
+            mutableState.update { it.copy(ttsVoices = loaded) }
+        }
+    }
+
+    fun selectFont(id: String, onError: (String) -> Unit = {}) {
+        val generation = ++fontSelectionGeneration
+        fontSelectionJob?.cancel()
+        fontSelectionJob = viewModelScope.launch {
+            mutableState.update { it.copy(selectingFontId = id) }
+            try {
+                container.readerFontManager.select(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onError((error as? FontException)?.code?.userMessage ?: "字体设置保存失败，请重试")
+            } finally {
+                if (generation == fontSelectionGeneration) {
+                    mutableState.update { it.copy(selectingFontId = null) }
+                }
+            }
+        }
+    }
+
+    private fun updateTtsSettings(value: ReaderSettings, update: suspend () -> Unit) = viewModelScope.launch {
+        update()
+        if (container.ttsPlaybackManager.state.value.status in setOf(TtsPlaybackStatus.PLAYING, TtsPlaybackStatus.PAUSED)) {
+            container.ttsPlaybackManager.updateSettings(value)
+        }
+    }
 
     fun toggleTts() {
         val st = mutableState.value

@@ -43,4 +43,19 @@ class ReaderThemeTest {
             }
         }
     }
+
+    @Test
+    fun panelColorSchemeMatchesReaderPaletteForAllThemes() {
+        ReaderTheme.entries.forEach { theme ->
+            listOf(false, true).forEach { darkSystem ->
+                val palette = readerPalette(theme, darkSystem)
+                val scheme = readerPanelColorScheme(palette)
+                assertEquals(palette.background, scheme.surface)
+                assertEquals(palette.foreground, scheme.onSurface)
+                assertEquals(palette.muted, scheme.onSurfaceVariant)
+                assertEquals(palette.placeholder, scheme.secondaryContainer)
+                assertEquals(palette.foreground, scheme.onSecondaryContainer)
+            }
+        }
+    }
 }

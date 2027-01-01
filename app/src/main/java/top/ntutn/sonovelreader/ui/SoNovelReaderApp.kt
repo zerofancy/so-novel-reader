@@ -358,7 +358,7 @@ fun SoNovelReaderApp(
                 ReaderScreen(
                     viewModel = readerViewModel,
                     onBack = navController::popBackStack,
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                    onOpenFonts = { navController.navigate(FontSettingsRoute) },
                     onMessage = { message ->
                         appScope.launch { snackbarHostState.showSnackbar(message) }
                     },
