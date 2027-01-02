@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,6 +116,12 @@ internal fun highlightedText(text: String, range: IntRange?, palette: ReaderPale
 
 @Composable
 internal fun ReaderImage(image: ReaderBlock.Image, palette: ReaderPalette, height: Dp? = null) {
+    // 插图的替代文案不参与正文选区，避免复制或分享时混入图片描述。
+    DisableSelection { ReaderImageContent(image, palette, height) }
+}
+
+@Composable
+private fun ReaderImageContent(image: ReaderBlock.Image, palette: ReaderPalette, height: Dp?) {
     val modifier = Modifier.fillMaxWidth().let { base ->
         when {
             height != null -> base.height(height)

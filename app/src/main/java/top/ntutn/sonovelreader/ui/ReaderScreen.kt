@@ -263,6 +263,7 @@ fun ReaderScreen(
                             onNextChapter = onNextChapter,
                             activeSentence = if (followSuspended) null else activeSentence?.locator,
                             onManualNavigation = { followSuspended = true },
+                            onMessage = onMessage,
                         )
                         ReadingMode.PAGED ->
                             PagedReader(
@@ -289,6 +290,7 @@ fun ReaderScreen(
                             onNextChapter = onNextChapter,
                             activeSentence = if (followSuspended) null else activeSentence?.locator,
                             onManualNavigation = { followSuspended = true },
+                            onMessage = onMessage,
                         )
                         ReadingMode.FLIP ->
                             FlipReader(
@@ -315,6 +317,7 @@ fun ReaderScreen(
                             onNextChapter = onNextChapter,
                             activeSentence = if (followSuspended) null else activeSentence?.locator,
                             onManualNavigation = { followSuspended = true },
+                            onMessage = onMessage,
                         )
                     }
                 }

@@ -1,11 +1,8 @@
 package top.ntutn.sonovelreader.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -13,7 +10,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,9 +23,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,10 +55,12 @@ internal fun PagedReader(
     activeSentence: TtsSentenceLocator? = null,
     onManualNavigation: () -> Unit = {},
     onDisplayInfo: (ReaderDisplayInfo) -> Unit = {},
+    onMessage: (String) -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val textMeasurer = rememberTextMeasurer()
+        val shareText = rememberReaderTextShareHandler(onMessage)
         val indentStyle = readerTextStyle(settings, palette.foreground, applyIndent = true)
         val noIndentStyle = readerTextStyle(settings, palette.foreground, applyIndent = false)
         val padding = LocalReaderPadding.current
@@ -168,39 +164,29 @@ internal fun PagedReader(
             },
         ) { pageIndex ->
             val entry = window[pageIndex]
+            val selectionState = rememberSelectionState()
+            LaunchedEffect(entry) { selectionState.clear() }
+            LaunchedEffect(pagerState.settledPage) {
+                if (pagerState.settledPage != pageIndex) selectionState.clear()
+            }
             Box(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.fillMaxSize().padding(padding),
-                verticalArrangement = Arrangement.spacedBy(settings.paragraphSpacingDp.dp),
-            ) {
-                if (entry.title != null) {
-                    Text(
-                        text = entry.title,
-                        style = readerChapterTitleStyle(settings, palette.foreground),
-                        color = palette.foreground,
+                ReaderSelectionContainer(
+                    state = selectionState,
+                    modifier = Modifier.fillMaxSize(),
+                    onShare = shareText,
+                ) {
+                    ReaderPageContent(
+                        entry = entry,
+                        settings = settings,
+                        palette = palette,
+                        indentStyle = indentStyle,
+                        noIndentStyle = noIndentStyle,
+                        density = density,
+                        activeSentence = activeSentence,
+                        modifier = Modifier.fillMaxSize().padding(padding),
                     )
                 }
-                entry.page.items.forEach { item ->
-                    when (item) {
-                        is ReaderPageItem.Text -> {
-                            val activeRange = activeRangeInSlice(activeSentence.takeIf { entry.chapterOffset == 0 }, item)
-                            Text(
-                                text = highlightedText(item.text, activeRange, palette),
-                                style = if (item.startOffset == 0) indentStyle else noIndentStyle,
-                                color = palette.foreground,
-                                modifier = Modifier.height(with(density) { item.heightPx.toDp() })
-                                    .semantics { selected = activeRange != null },
-                            )
-                        }
-                        is ReaderPageItem.Image -> ReaderImage(
-                            image = item.block,
-                            palette = palette,
-                            height = with(density) { item.heightPx.toDp() },
-                        )
-                    }
-                }
-            }
-            ReaderPageInfo(entry)
+                ReaderPageInfo(entry)
             }
         }
     }

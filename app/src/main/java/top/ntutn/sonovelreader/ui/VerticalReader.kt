@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,8 +65,11 @@ internal fun VerticalReader(
     activeSentence: TtsSentenceLocator? = null,
     onManualNavigation: () -> Unit = {},
     onDisplayInfo: (ReaderDisplayInfo) -> Unit = {},
+    onMessage: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
+    val selectionState = rememberSelectionState()
+    val shareText = rememberReaderTextShareHandler(onMessage)
     val textStyle = readerTextStyle(settings, palette.foreground)
     val density = LocalDensity.current
     val padding = LocalReaderPadding.current
@@ -165,60 +169,66 @@ internal fun VerticalReader(
             }
         }
         .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()).clipToBounds()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize()
-                .nestedScroll(nestedScrollConnection)
-                .graphicsLayer { translationY = pullOffsetPx }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        userDragging.value = true
-                        try {
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Final)
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                            } while (change?.pressed == true)
-                        } finally {
-                            userDragging.value = false
-                        }
-                    }
-                },
-            contentPadding = PaddingValues(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction)),
-            verticalArrangement = Arrangement.spacedBy(settings.paragraphSpacingDp.dp),
-            overscrollEffect = null,
+        ReaderSelectionContainer(
+            state = selectionState,
+            modifier = Modifier.fillMaxSize(),
+            onShare = shareText,
         ) {
-            item(key = "previous-chapter") {
-                ChapterNavigation(
-                    label = "上一章",
-                    enabled = hasPreviousChapter,
-                    onClick = onPreviousChapter,
-                    palette = palette,
-                    edge = ChapterPullEdge.PREVIOUS,
-                    pullProgress = if (pullState.edge == ChapterPullEdge.PREVIOUS) pullState.progress else 0f,
-                    armed = pullState.edge == ChapterPullEdge.PREVIOUS && pullState.isArmed,
-                )
-            }
-            item(key = "chapter-title") {
-                Text(
-                    text = chapterTitle,
-                    style = readerChapterTitleStyle(settings, palette.foreground),
-                    color = palette.foreground,
-                )
-            }
-            itemsIndexed(content.blocks, key = { index, _ -> "block-$index" }) { blockIndex, block ->
-                ReaderBlockView(blockIndex, block, textStyle, palette, activeSentence)
-            }
-            item(key = "next-chapter") {
-                ChapterNavigation(
-                    label = "下一章",
-                    enabled = hasNextChapter,
-                    onClick = onNextChapter,
-                    palette = palette,
-                    edge = ChapterPullEdge.NEXT,
-                    pullProgress = if (pullState.edge == ChapterPullEdge.NEXT) pullState.progress else 0f,
-                    armed = pullState.edge == ChapterPullEdge.NEXT && pullState.isArmed,
-                )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize()
+                    .nestedScroll(nestedScrollConnection)
+                    .graphicsLayer { translationY = pullOffsetPx }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            userDragging.value = true
+                            try {
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Final)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                } while (change?.pressed == true)
+                            } finally {
+                                userDragging.value = false
+                            }
+                        }
+                    },
+                contentPadding = PaddingValues(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction)),
+                verticalArrangement = Arrangement.spacedBy(settings.paragraphSpacingDp.dp),
+                overscrollEffect = null,
+            ) {
+                item(key = "previous-chapter") {
+                    ChapterNavigation(
+                        label = "上一章",
+                        enabled = hasPreviousChapter,
+                        onClick = onPreviousChapter,
+                        palette = palette,
+                        edge = ChapterPullEdge.PREVIOUS,
+                        pullProgress = if (pullState.edge == ChapterPullEdge.PREVIOUS) pullState.progress else 0f,
+                        armed = pullState.edge == ChapterPullEdge.PREVIOUS && pullState.isArmed,
+                    )
+                }
+                item(key = "chapter-title") {
+                    Text(
+                        text = chapterTitle,
+                        style = readerChapterTitleStyle(settings, palette.foreground),
+                        color = palette.foreground,
+                    )
+                }
+                itemsIndexed(content.blocks, key = { index, _ -> "block-$index" }) { blockIndex, block ->
+                    ReaderBlockView(blockIndex, block, textStyle, palette, activeSentence)
+                }
+                item(key = "next-chapter") {
+                    ChapterNavigation(
+                        label = "下一章",
+                        enabled = hasNextChapter,
+                        onClick = onNextChapter,
+                        palette = palette,
+                        edge = ChapterPullEdge.NEXT,
+                        pullProgress = if (pullState.edge == ChapterPullEdge.NEXT) pullState.progress else 0f,
+                        armed = pullState.edge == ChapterPullEdge.NEXT && pullState.isArmed,
+                    )
+                }
             }
         }
     }
